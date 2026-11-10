@@ -6,6 +6,7 @@ import numpy as np
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QIcon, QImage, QPainter, QPainterPath, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import (
+    QApplication,
     QGraphicsEllipseItem,
     QGraphicsItem,
     QGraphicsPathItem,
@@ -13,6 +14,9 @@ from PySide6.QtWidgets import (
     QGraphicsScene,
     QGraphicsOpacityEffect,
     QGraphicsView,
+    QLineEdit,
+    QPlainTextEdit,
+    QTextEdit,
     QToolButton,
 )
 
@@ -27,6 +31,7 @@ _KEY_ACTIONS = {
     "link": ("link", 0), "own_frame": ("own_frame", 0), "contours": ("contours", 0),
     "crosshair_toggle": ("crosshair_toggle", 0), "sax_planes_toggle": ("sax_planes_toggle", 0),
 }
+_TEXT_INPUTS = (QLineEdit, QTextEdit, QPlainTextEdit)  # hovering a panel never takes their focus
 _REPEATING = {"slice_prev", "slice_next", "frame_prev", "frame_next", "zoom_in", "zoom_out"}
 
 
@@ -235,6 +240,8 @@ class CustomQGraphicsView(QGraphicsView):
 
     def enterEvent(self, event):
         self.__show_toggles(True)
+        if self.isEnabled() and not isinstance(QApplication.focusWidget(), _TEXT_INPUTS):
+            self.setFocus(Qt.MouseFocusReason)  # keys act on the panel under the pointer, without a click
         super().enterEvent(event)
 
     def leaveEvent(self, event):
