@@ -5,6 +5,7 @@ A cine segmentation is (T, Z, H, W) with 1 = LV blood pool, 2 = myocardium, 3 = 
 from __future__ import annotations
 
 import numpy as np
+from scipy.ndimage import label as connected_components
 
 CINE_LABELS = {"lv": 1, "myo": 2, "rv": 3}
 
@@ -58,3 +59,44 @@ def myocardial_coverage(seg: np.ndarray, frame: int, rays: int = 72, reach: int 
         ahead = (leave[:, None] + np.arange(reach + 1)).clip(0, len(radius) - 1)
         coverage.append(float((np.take_along_axis(labels, ahead, axis=1) == myo).any(axis=1).mean()))
     return coverage
+
+
+def landmark_points(
+    labels: np.ndarray, logits: np.ndarray, classes: tuple[int, ...] = (1, 2, 3)
+) -> list[list[list[float] | None]]:
+    """Sub-pixel position of each class of a landmark segmentation, per slice of a (Z, H, W) label
+    array with matching (Z, C, H, W) logits. A landmark model marks a point rather than a region, so
+    each class is placed at a probability-weighted mean over its largest connected component: the
+    component discards strays elsewhere in the slice, and the weights give sub-pixel precision.
+    Returns [row, col] per class, or None where the class is absent from that slice."""
+    shifted = np.exp(logits - logits.max(axis=1, keepdims=True))
+    probabilities = shifted / shifted.sum(axis=1, keepdims=True)
+
+    points = []
+    for slice_labels, slice_probabilities in zip(labels, probabilities, strict=True):
+        height, width = slice_labels.shape
+        rows, cols = np.arange(height)[:, None], np.arange(width)[None, :]
+
+        slice_points = []
+        for class_index in classes:
+            mask = slice_labels == class_index
+            if not mask.any():
+                slice_points.append(None)
+                continue
+
+            class_probabilities = slice_probabilities[class_index]
+            components, count = connected_components(mask)
+            if count > 1:
+                per_component = [
+                    class_probabilities[components == component].sum()
+                    for component in range(1, count + 1)
+                ]
+                mask = components == int(np.argmax(per_component)) + 1
+
+            weights = np.where(mask, class_probabilities, 0.0)
+            total = weights.sum()
+            slice_points.append(
+                [float((weights * rows).sum() / total), float((weights * cols).sum() / total)]
+            )
+        points.append(slice_points)
+    return points
