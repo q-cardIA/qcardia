@@ -164,10 +164,10 @@ def read_series_header(sequence_dir: Path) -> pydicom.Dataset | None:
 
 # Largest step in acquisition time, within one group key, for two directories to
 # be parts of one acquisition rather than a repeat of it later in the exam.
-# Measured over 922 series directories of 10 Siemens exams: of the 518 steps
-# inside a protocol group, 453 were below 5 seconds (the largest 4.95) and 65
-# were above 13 seconds (the smallest 13.49), with nothing in between. 10 sits
-# in that empty band, at twice the largest step inside an acquisition.
+# Measured over 1011 series directories of 11 Siemens exams: of the 563 steps
+# inside a protocol group, 492 were at most 5.02 seconds and 71 were at least
+# 13.49 seconds, with nothing in between. 10 sits in that empty band, at twice
+# the largest step inside an acquisition.
 # Acquisition time is used rather than the step in SeriesNumber, because the
 # vendors number their series too differently for one threshold to suit them all.
 GROUP_TIME_WINDOW_SECONDS = 10
