@@ -1280,6 +1280,11 @@ class LGESeries(BaseSeries):
             output_path (Path): The path to save the landmark points to.
             points (list): Points as returned by `get_rv_insertion_points`. Defaults to
                 computing them afresh.
+
+        Raises:
+            ValueError: Two landmarks round onto one voxel. The volume holds one class
+                per voxel, so saving would lose one of them without a trace.
+                `get_rv_insertion_points` keeps every point, at sub-pixel precision.
         """
         if points is None:
             points = self.get_rv_insertion_points()
@@ -1287,9 +1292,21 @@ class LGESeries(BaseSeries):
         points_array = np.zeros_like(self._rv_insertion_prediction)
         for slice_index, slice_points in enumerate(points):
             for class_index, point in enumerate(slice_points, start=1):
-                if point is not None:
-                    row, col = point
-                    points_array[slice_index, round(row), round(col)] = class_index
+                if point is None:
+                    continue
+                row, col = round(point[0]), round(point[1])
+                # A voxel holds one class, so two landmarks that round together would
+                # overwrite each other and leave no sign of it in the saved volume.
+                occupant = int(points_array[slice_index, row, col])
+                if occupant:
+                    raise ValueError(
+                        f"Landmarks {occupant} and {class_index} of slice "
+                        f"{slice_index + 1} in {self.folder} both round to "
+                        f"({row}, {col}). A sparse label volume holds one class per "
+                        f"voxel, so one of them would be lost. Use "
+                        f"get_rv_insertion_points for the sub-pixel positions."
+                    )
+                points_array[slice_index, row, col] = class_index
 
         self.save_predictions(output_path, points_array)
 
