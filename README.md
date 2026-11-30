@@ -44,7 +44,7 @@ user-interface dependency.
 
 ## Requirements
 
-- Python 3.10 or later. Tested most thoroughly on 3.11.9.
+- Python 3.11 or later. Tested most thoroughly on 3.11.9.
 - PyTorch 2.3.1 is the tested version. Install it first and confirm GPU availability.
   See the PyTorch [previous versions guide](https://pytorch.org/get-started/previous-versions/#v231).
 
@@ -145,5 +145,7 @@ If you use the CardiSort sorting model, please also cite:
 - [cardisort](https://github.com/q-cardIA/cardisort) — the original CardiSort model and paper
 
 ## License
+
+Copyright 2023-2026 Cian Scannell and the q-cardIA contributors.
 
 Apache License 2.0. See [LICENSE](LICENSE).
