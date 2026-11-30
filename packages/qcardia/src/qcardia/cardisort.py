@@ -172,8 +172,6 @@ def read_series_header(sequence_dir: Path) -> pydicom.Dataset | None:
 # vendors number their series too differently for one threshold to suit them all.
 GROUP_TIME_WINDOW_SECONDS = 10
 
-SECONDS_PER_DAY = 24 * 60 * 60
-
 
 def get_acquisition_time_seconds(header: pydicom.Dataset) -> float | None:
     """The time of day a series was acquired, in seconds since midnight.
@@ -232,32 +230,20 @@ def _cluster_by_acquisition_time(
     measured step, and putting such a directory on its own would break up an
     export whose only timing is per-frame.
 
-    An exam that ran over midnight is handled before the walk: a time of day
-    that has come back round to nearly zero gets a day added to it, so the
-    order and the steps stay right.
-
     Returns:
         The clusters, each ordered by series number as the input group was, and
         ordered among themselves by their lowest series number.
     """
-    times = {
-        d: acquisition_times[d] for d in group if acquisition_times.get(d) is not None
-    }
-    if times and max(times.values()) - min(times.values()) > SECONDS_PER_DAY / 2:
-        # The exam ran over midnight. The times are seconds since midnight, so
-        # the ones after it come back round to nearly zero. One group spans
-        # minutes, so a span of more than half a day can only be that wrap.
-        times = {
-            d: t + SECONDS_PER_DAY if t < SECONDS_PER_DAY / 2 else t
-            for d, t in times.items()
-        }
-
-    timed = sorted(times, key=lambda d: times[d])
+    timed = sorted(
+        (d for d in group if acquisition_times.get(d) is not None),
+        key=lambda d: acquisition_times[d],
+    )
     clusters: list[list[Path]] = []
     for sequence_dir in timed:
         if (
             not clusters
-            or times[sequence_dir] - times[clusters[-1][-1]] > GROUP_TIME_WINDOW_SECONDS
+            or acquisition_times[sequence_dir] - acquisition_times[clusters[-1][-1]]
+            > GROUP_TIME_WINDOW_SECONDS
         ):
             clusters.append([])
         clusters[-1].append(sequence_dir)
