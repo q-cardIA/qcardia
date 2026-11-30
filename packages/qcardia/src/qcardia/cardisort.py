@@ -163,14 +163,14 @@ def read_series_header(sequence_dir: Path) -> pydicom.Dataset | None:
 
 
 # Largest step in acquisition time, within one group key, for two directories to
-# be parts of one acquisition rather than a repeat of it later in the exam. On
-# real Siemens data the parts of one acquisition (a magnitude/PSIR pair, or a
-# perfusion run's AIF, MoCo and LR series) were within about 3 seconds of each
-# other, and a repeated "Aortic Flow" acquisition under the same protocol was
-# about 58 seconds later. 15 sits with a wide margin on both sides of that gap.
+# be parts of one acquisition rather than a repeat of it later in the exam.
+# Measured over 922 series directories of 10 Siemens exams: of the 518 steps
+# inside a protocol group, 453 were below 5 seconds (the largest 4.95) and 65
+# were above 13 seconds (the smallest 13.49), with nothing in between. 10 sits
+# in that empty band, at twice the largest step inside an acquisition.
 # Acquisition time is used rather than the step in SeriesNumber, because the
 # vendors number their series too differently for one threshold to suit them all.
-GROUP_TIME_WINDOW_SECONDS = 15
+GROUP_TIME_WINDOW_SECONDS = 10
 
 
 def get_acquisition_time_seconds(header: pydicom.Dataset) -> float | None:
@@ -219,25 +219,45 @@ def _cluster_by_acquisition_time(
     than GROUP_TIME_WINDOW_SECONDS, so a repeat of the same protocol later in the
     exam forms a group of its own.
 
-    Each step is measured against the directory before it, so a run of many close
-    parts stays together however long the run lasts. A directory without a
-    readable time stays where it is: a split needs a measured step, and putting
-    such a directory on its own would break up an export whose only timing is
-    per-frame.
+    The directories are walked in time order, not in series-number order, because
+    the two disagree: a Siemens perfusion run numbers its AIF series before its
+    motion-corrected series but stamps it about 3 seconds later, which in
+    series-number order turns the step between two runs into the sum of the real
+    gap and that offset. Each step is measured against the directory before it in
+    time, so a run of many close parts stays together however long the run lasts.
+
+    A directory with no readable time joins the first cluster. A split needs a
+    measured step, and putting such a directory on its own would break up an
+    export whose only timing is per-frame.
+
+    Returns:
+        The clusters, each ordered by series number as the input group was, and
+        ordered among themselves by their lowest series number.
     """
-    clusters = [[]]
-    previous = None
-    for sequence_dir in group:
-        time = acquisition_times.get(sequence_dir)
+    timed = sorted(
+        (d for d in group if acquisition_times.get(d) is not None),
+        key=lambda d: acquisition_times[d],
+    )
+    clusters: list[list[Path]] = []
+    for sequence_dir in timed:
         if (
-            time is not None
-            and previous is not None
-            and time - previous > GROUP_TIME_WINDOW_SECONDS
+            not clusters
+            or acquisition_times[sequence_dir] - acquisition_times[clusters[-1][-1]]
+            > GROUP_TIME_WINDOW_SECONDS
         ):
             clusters.append([])
         clusters[-1].append(sequence_dir)
-        if time is not None:
-            previous = time
+
+    untimed = [d for d in group if acquisition_times.get(d) is None]
+    if untimed:
+        if not clusters:
+            return [list(group)]
+        clusters[0].extend(untimed)
+
+    order = {d: i for i, d in enumerate(group)}
+    for cluster in clusters:
+        cluster.sort(key=lambda d: order[d])
+    clusters.sort(key=lambda cluster: order[cluster[0]])
     return clusters
 
 

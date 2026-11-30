@@ -88,14 +88,39 @@ def test_cluster_keeps_near_simultaneous_directories_together():
 
 def test_cluster_splits_a_repeat_later_in_the_exam():
     group = _dirs(4)
-    times = dict(zip(group, [100.0, 102.0, 160.0, 161.0], strict=True))
+    times = dict(zip(group, [100.0, 102.0, 115.0, 116.0], strict=True))
     assert _cluster_by_acquisition_time(group, times) == [group[:2], group[2:]]
 
 
 def test_cluster_keeps_a_long_run_of_small_steps_together():
     group = _dirs(10)
-    times = {d: 100.0 + 10 * i for i, d in enumerate(group)}
+    times = {d: 100.0 + 5 * i for i, d in enumerate(group)}
     assert _cluster_by_acquisition_time(group, times) == [group]
+
+
+def test_cluster_measures_elapsed_time_not_series_number_order():
+    """A series-number walk overstates the step between two runs.
+
+    A Siemens perfusion run numbers its AIF series first, but gives it a time about
+    three seconds later than its motion-corrected series. The step from one run's
+    last series number to the next run's first is then the real gap plus that
+    offset, which splits one acquisition in two.
+    """
+    group = _dirs(8)
+    times = dict(
+        zip(
+            group,
+            [103.0, 100.0, 100.2, 100.4, 113.0, 110.0, 110.2, 110.4],
+            strict=True,
+        )
+    )
+    assert _cluster_by_acquisition_time(group, times) == [group]
+
+
+def test_cluster_returns_each_cluster_in_the_order_it_was_given():
+    group = _dirs(4)
+    times = dict(zip(group, [102.0, 100.0, 140.0, 142.0], strict=True))
+    assert _cluster_by_acquisition_time(group, times) == [group[:2], group[2:]]
 
 
 def test_cluster_keeps_a_directory_without_a_time_in_place():
