@@ -62,8 +62,6 @@ class Block(nn.Module):
             The output features, shape (N, output_channels, H / s, W / s), with s the
             initial_stride.
         """
-        # a block consists of two convolutional layers
-        # with Leaky ReLU activations and batch normalization
         x = self.conv1(x)
         x = self.bn1(x)
         x = self.lrelu(x)
@@ -109,7 +107,7 @@ class Encoder(nn.Module):
             The output features of each encoder block, highest resolution first, where
             item k has shape (N, channels[k], H / 2^k, W / 2^k).
         """
-        features = []  # a list to store features
+        features = []
         for block in self.enc_blocks:
             x = block(x)
             features.append(x)  # save features to concatenate to decoder blocks
@@ -162,8 +160,9 @@ class Decoder(nn.Module):
                 for i in range(1, self.nr_blocks)
             ]
         )
-        # the initial filter size of the Block is doubled, due to the concatenation
-        # of the features (which creates twice as many).
+
+        # Each decoder block has twice as many input channels, because the upsampled
+        # features are concatenated with the encoder features of the same resolution.
         self.dec_blocks = nn.ModuleList(
             [Block(2 * channels[i], channels[i]) for i in range(1, self.nr_blocks)]
         )
@@ -200,14 +199,14 @@ class Decoder(nn.Module):
             if i >= self.output_threshold_idx:
                 outputs.append(self.output_convs[i - self.output_threshold_idx](x))
 
-            # transposed convolution
+            # Upsample with a transposed convolution.
             x = self.upconvs[i](x)
 
-            # concatenate features from the corresponding level of the encoder to x
+            # Concatenate the encoder features of the same resolution (skip connection).
             x = torch.cat([x, encoder_features[i]], dim=1)
             x = self.dec_blocks[i](x)
 
-        # final output
+        # Output at the highest resolution.
         outputs.append(self.output_convs[-1](x))
 
         return outputs[::-1]

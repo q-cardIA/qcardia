@@ -47,21 +47,26 @@ class DiceMetric(nn.Module):
         """
         # Get the predicted class indices by taking the argmax of the predicted masks.
         class_idx_preds = torch.argmax(outputs, dim=1, keepdim=True)
+
         # Convert the predicted class indices to one-hot vectors.
         outputs = torch.scatter(torch.zeros_like(outputs), 1, class_idx_preds, 1.0)
+
         # Only include the specified classes in the calculation.
         outputs = outputs[:, self.included_class_idxs, ...]
         targets = targets[:, self.included_class_idxs, ...]
 
+        # Sum over all spatial dimensions, for each sample and class. After this,
+        # outputs and targets contain the mask sums.
         sum_dim = torch.arange(2, len(outputs.shape)).tolist()
         intersection = torch.sum(outputs * targets, dim=sum_dim)
         outputs = torch.sum(outputs, dim=sum_dim)
         targets = torch.sum(targets, dim=sum_dim)
-
         dice = (2.0 * intersection) / (outputs + targets)
 
         # Handle the case where both outputs and targets are 0.
         dice[(outputs == 0.0) & (targets == 0.0)] = 1.0
-        # Handle the case where either outputs or targets is 0.
+
+        # Handle the case where only one of outputs and targets is 0.
         dice[(outputs == 0.0) ^ (targets == 0.0)] = 0.0
+
         return torch.mean(dice, dim=0)

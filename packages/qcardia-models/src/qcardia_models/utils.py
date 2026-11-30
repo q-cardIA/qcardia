@@ -25,8 +25,7 @@ def seed_everything(seed: int) -> None:
     torch.backends.cudnn.benchmark = False
     torch.backends.cudnn.deterministic = True
 
-    # torch.use_deterministic_algorithms(True) # Disabled for ease of use.
-    # When uncommented, some trainings may give a RuntimeError with this fix: To enable
-    # deterministic behavior in this case, you must set an environment variable before
-    # running your PyTorch application:
-    # CUBLAS_WORKSPACE_CONFIG=:4096:8 or CUBLAS_WORKSPACE_CONFIG=:16:8
+    # torch.use_deterministic_algorithms(True) is disabled for ease of use. With it,
+    # some trainings give a RuntimeError. To prevent this, set the environment variable
+    # CUBLAS_WORKSPACE_CONFIG=:4096:8 or CUBLAS_WORKSPACE_CONFIG=:16:8 before you start
+    # PyTorch.

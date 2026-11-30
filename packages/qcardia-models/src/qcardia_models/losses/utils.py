@@ -107,6 +107,7 @@ class MultiScaleLoss(nn.Module):
         # Calculate the loss for the highest resolution output.
         loss = self.loss_function(outputs[0], labels)
         nr_outputs = len(outputs)
+
         # If there are lower resolution outputs, calculate the loss for each of them.
         if nr_outputs > 1:
             scale_factors = 2.0 ** -torch.arange(nr_outputs)

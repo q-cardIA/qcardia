@@ -70,22 +70,20 @@ class DiceLoss(nn.Module):
             A scalar tensor with the Dice loss.
         """
         if outputs.get_device() >= 0:
-            # Move the class weights to the same device as the predicted masks.
+            # Move the class weights to the GPU of the predicted masks.
             self.class_weights = self.class_weights.to(outputs.device)
         if self.logits_to_probabilities:
             if self.class_weights.shape[1] == 1:
-                # sigmoid activation for binary classification
-                outputs = torch.sigmoid(outputs)
+                outputs = torch.sigmoid(outputs)  # binary classification.
             else:
-                # softmax activation for multiclass classification
-                outputs = torch.softmax(outputs, 1)
+                outputs = torch.softmax(outputs, 1)  # multiclass classification.
 
         sum_dim = torch.arange(2, len(outputs.shape)).tolist()
         intersection = torch.sum(outputs * targets, dim=sum_dim)
         outputs = torch.sum(outputs, dim=sum_dim)
         targets = torch.sum(targets, dim=sum_dim)
 
-        # smooth to prevent division by zero
+        # The smoothing constant prevents division by zero.
         dice = (2.0 * intersection + self.smooth) / (outputs + targets + self.smooth)
         loss = torch.sum((1.0 - dice) * self.class_weights)  # multiply by class weights
         return loss / outputs.shape[0]
