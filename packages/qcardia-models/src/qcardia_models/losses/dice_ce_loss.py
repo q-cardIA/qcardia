@@ -1,12 +1,18 @@
-"""This module contains loss classes and functions for training and evaluating the
-models implemented in this package.
+"""Dice and combined Dice/cross-entropy losses for segmentation models.
 
-Classes:
-- DiceLoss: Calculates the Dice loss for a given set of predicted and ground truth
-segmentation masks.
-- DiceCELoss: Calculates a combination of cross-entropy and Dice loss for a given set
-of predicted and ground truth segmentation masks.
+The losses compare predicted segmentation masks with one-hot ground truth masks.
 
+Typical usage example for 2D data::
+
+  loss_function = DiceCELoss(
+      cross_entropy_loss_weight=0.5,
+      dice_loss_weight=0.5,
+      dice_classes_weights=[0.0, 1.0, 1.0, 1.0],
+  )
+  # outputs: logits, shape (N, C, H, W)
+  # labels: one-hot ground truth masks, same shape as outputs
+  loss, cross_entropy, dice = loss_function(outputs, labels)
+  loss.backward()
 """
 
 import torch
@@ -14,34 +20,18 @@ from torch import Tensor, nn
 
 
 class DiceLoss(nn.Module):
-    """A class for calculating the Dice loss for semantic segmentation tasks.
+    """Dice loss for semantic segmentation tasks.
 
-    The Dice loss is a measure of the overlap between the predicted and ground truth
-    segmentation masks. It is calculated as the sum of the element-wise product of the
-    predicted and ground truth masks, divided by the sum of the predicted and ground
-    truth masks. The Dice loss is then subtracted from 1 to get a loss value that is
-    lower for better overlap.
-
-    Args:
-    - class_weights (List[float]): A list of weights for each class in the segmentation.
-        The weights are normalized to sum to 1.
-    - logits_to_probabilities (bool): A flag indicating whether to convert the output
-        logits to probabilities using a sigmoid or softmax activation function.
-        Defaults to True.
-    - smooth (float): A small constant added to the numerator and denominator of the
-        Dice coefficient to prevent division by zero. Defaults to 1e-5.
+    The Dice coefficient 2 * sum(A * B) / (sum(A) + sum(B)) measures the overlap of the
+    predicted and ground truth masks A and B. The loss is 1 minus the Dice coefficient,
+    weighted by class, summed over the classes, and averaged over the batch.
 
     Attributes:
-    - class_weights (Tensor): A tensor of the class weights, moved to the same device
-        as the predicted masks.
-    - logits_to_probabilities (bool): A flag indicating whether to convert the output
-        logits to probabilities.
-    - smooth (float): A small constant added to prevent division by zero.
-
-    Methods:
-    - forward(outputs, targets): Calculates the Dice loss for the given predicted and
-        ground truth masks.
-
+        class_weights: A tensor of the normalized class weights, moved to the GPU of the
+            predicted masks when these are on a GPU.
+        logits_to_probabilities: A flag indicating whether to convert the output logits
+            to probabilities.
+        smooth: A small float constant added to prevent division by zero.
     """
 
     def __init__(
@@ -50,6 +40,17 @@ class DiceLoss(nn.Module):
         logits_to_probabilities: bool = True,
         smooth: float = 1e-5,
     ) -> None:
+        """Initializes the Dice loss with normalized class weights.
+
+        Args:
+            class_weights: A list of weights for each class in the segmentation. The
+                weights are normalized to sum to 1.
+            logits_to_probabilities: A flag indicating whether to convert the output
+                logits to probabilities, with a sigmoid for one class and a softmax
+                otherwise. Defaults to True.
+            smooth: A small constant added to the numerator and denominator of the Dice
+                coefficient to prevent division by zero. Defaults to 1e-5.
+        """
         super().__init__()
         class_weights = torch.tensor(class_weights)
         # Normalize the class weights to sum to 1.
@@ -61,12 +62,12 @@ class DiceLoss(nn.Module):
         """Calculates the Dice loss for the given predicted and ground truth masks.
 
         Args:
-            outputs: A tensor representing the predicted segmentation masks.
-            targets: A tensor representing the ground truth segmentation masks.
+            outputs: The predicted masks, shape (N, C, *spatial). Logits if
+                logits_to_probabilities is True, else probabilities.
+            targets: The one-hot ground truth masks, same shape as outputs.
 
         Returns:
-            A tensor representing the Dice loss for the included classes.
-
+            A scalar tensor with the Dice loss.
         """
         if outputs.get_device() >= 0:
             # Move the class weights to the same device as the predicted masks.
@@ -91,23 +92,15 @@ class DiceLoss(nn.Module):
 
 
 class DiceCELoss(nn.Module):
-    """Calculates a combined Dice and cross-entropy loss for a given set of predicted
-        and ground truth segmentation masks.
+    """Combined Dice and cross-entropy loss for semantic segmentation tasks.
+
+    The loss is cross_entropy_weight * cross-entropy loss + dice_weight * Dice loss.
 
     Attributes:
-        cross_entropy_weight: A float representing the weight to apply to the
-            cross-entropy loss.
-        dice_weight: A float representing the weight to apply to the Dice loss.
-        dice_classes_weights: A list of floats representing the weights to apply to
-            each class in the Dice loss calculation.
-        dice_smooth: A float representing the smoothing factor to use in the Dice
-            loss calculation.
-
-    Methods:
-        forward(outputs, targets):
-            Calculates the combined Dice and cross-entropy loss for the given predicted
-            and ground truth segmentation masks.
-
+        cross_entropy_weight: A float weight to apply to the cross-entropy loss.
+        cross_entropy_loss: The cross-entropy loss module.
+        dice_weight: A float weight to apply to the Dice loss.
+        dice_loss: The Dice loss module.
     """
 
     def __init__(
@@ -117,6 +110,16 @@ class DiceCELoss(nn.Module):
         dice_classes_weights: list[float],
         dice_smooth: float = 1e-5,
     ) -> None:
+        """Initializes the combined Dice and cross-entropy loss.
+
+        Args:
+            cross_entropy_loss_weight: The weight to apply to the cross-entropy loss.
+            dice_loss_weight: The weight to apply to the Dice loss.
+            dice_classes_weights: The weights to apply to each class in the Dice loss
+                calculation. The weights are normalized to sum to 1.
+            dice_smooth: The smoothing factor to use in the Dice loss calculation.
+                Defaults to 1e-5.
+        """
         super().__init__()
         self.cross_entropy_weight = cross_entropy_loss_weight
         self.cross_entropy_loss = nn.CrossEntropyLoss()
@@ -129,16 +132,14 @@ class DiceCELoss(nn.Module):
         )
 
     def forward(self, outputs: Tensor, targets: Tensor) -> Tensor:
-        """Calculates the combined Dice and cross-entropy loss for the given predicted
-            and ground truth segmentation masks.
+        """Calculates the combined Dice and cross-entropy loss.
 
         Args:
-            outputs: A tensor representing the predicted segmentation masks.
-            targets: A tensor representing the ground truth segmentation masks.
+            outputs: The predicted logits, shape (N, C, *spatial).
+            targets: The one-hot ground truth masks, same shape as outputs.
 
         Returns:
-            A tensor representing the combined loss, cross-entropy loss, and Dice loss.
-
+            A tensor of shape (3,) with the combined, cross-entropy and Dice loss.
         """
         cross_entropy = self.cross_entropy_loss(outputs, targets)
         dice = self.dice_loss(outputs, targets)

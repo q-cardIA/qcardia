@@ -1,9 +1,17 @@
-"""A module containing a 2D U-Net encoder + multilayer perceptron implementation for
-    U-Net pretraining.
+"""2D U-Net encoder with a multilayer perceptron projection head for pretraining.
 
-Classes:
-- EncoderMLP2d: A representation for a 2D U-Net encoder + multilayer perceptron.
+The encoder is pretrained with a contrastive loss, for example NTXentLoss, for use in
+UNet2d.
 
+Typical usage example::
+
+  model = EncoderMLP2d(
+      nr_input_channels=1,
+      encoder_channels_list=[32, 64, 128, 256, 512],
+      mlp_channels_list=[512, 512, 512],
+  )
+  features = model(images)  # shape (N, 512)
+  loss = NTXentLoss()(features, labels)
 """
 
 import torch
@@ -13,19 +21,15 @@ from qcardia_models.models.building_blocks import Encoder, MultiLayerPerceptron
 
 
 class EncoderMLP2d(nn.Module):
-    """A representation for a 2D U-Net encoder + multilayer perceptron projection head.
+    """2D U-Net encoder with a multilayer perceptron (MLP) projection head.
 
-    Args:
-    - nr_input_channels (int): The number of channels of the input image.
-    - encoder_channels_list (list[int]): A list holding the number of channels for each
-        encoder output block.
-    - mlp_channels_list (list[int]): A list holding the number of channels for each MLP
-        hidden layer output.
-    - output_feature_size (int): The size of the feature vector output.
+    The deepest encoder features are reduced to a feature vector with global average
+    pooling and flattening, and the MLP projects this vector to the output features.
 
-    Methods:
-    - forward(x): Performs the forward pass of the U-Net encoder + multilayer perceptron
-        projection head.
+    Attributes:
+        encoder: The U-Net encoder module.
+        pooling: The global average pooling module.
+        mlp: The MLP projection head module.
     """
 
     def __init__(
@@ -35,6 +39,16 @@ class EncoderMLP2d(nn.Module):
         mlp_channels_list: list[int],
         mlp_relu_slope: float = 0.0,
     ) -> None:
+        """Initializes the encoder and the MLP.
+
+        Args:
+            nr_input_channels: The number of channels of the input image.
+            encoder_channels_list: The number of output channels of each encoder block.
+            mlp_channels_list: The output size of each MLP layer. The last value is the
+                size of the output feature vector.
+            mlp_relu_slope: The negative slope of the Leaky ReLU activations between the
+                MLP layers. Defaults to 0.0, which is a standard ReLU.
+        """
         super().__init__()
         self.encoder = Encoder(nr_input_channels, encoder_channels_list)
         self.pooling = nn.AdaptiveAvgPool2d((1, 1))
@@ -45,16 +59,13 @@ class EncoderMLP2d(nn.Module):
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Performs the forward pass of the U-Net encoder and MLP.
-
-        Uses global average pooling and flattening to convert the encoder output into a
-            feature vector to feed to the MLP.
+        """Calculates the feature vectors of the input images.
 
         Args:
-            x (torch.Tensor): The input to the model (image).
+            x: The input images, shape (N, nr_input_channels, H, W).
 
         Returns:
-            torch.Tensor: The output of the model (feature vector).
+            The feature vectors, shape (N, mlp_channels_list[-1]).
         """
         encoder_features = self.encoder(x)[-1]  # get deepest encoder features only
         pooled_features = self.pooling(encoder_features)  # global average pooling
