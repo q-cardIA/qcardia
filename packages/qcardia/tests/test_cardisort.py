@@ -117,6 +117,23 @@ def test_cluster_measures_elapsed_time_not_series_number_order():
     assert _cluster_by_acquisition_time(group, times) == [group]
 
 
+def test_cluster_holds_an_acquisition_together_over_midnight():
+    """Parts after midnight must not sort a whole day away from their siblings.
+
+    The times are seconds since midnight, so a part acquired after it comes back
+    round to nearly zero.
+    """
+    group = _dirs(4)
+    times = dict(zip(group, [86395.0, 86399.0, 3.0, 8.0], strict=True))
+    assert _cluster_by_acquisition_time(group, times) == [group]
+
+
+def test_cluster_still_splits_a_repeat_over_midnight():
+    group = _dirs(4)
+    times = dict(zip(group, [86390.0, 86392.0, 10.0, 12.0], strict=True))
+    assert _cluster_by_acquisition_time(group, times) == [group[:2], group[2:]]
+
+
 def test_cluster_returns_each_cluster_in_the_order_it_was_given():
     group = _dirs(4)
     times = dict(zip(group, [102.0, 100.0, 140.0, 142.0], strict=True))
