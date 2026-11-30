@@ -9,8 +9,7 @@ Classes:
 """
 
 import torch
-import torch.nn as nn
-from torch import Tensor
+from torch import Tensor, nn
 
 
 class Block(nn.Module):
@@ -63,7 +62,6 @@ class Block(nn.Module):
             Tensor: The output of the forward pass.
 
         """
-
         # a block consists of two convolutional layers
         # with Leaky ReLU activations and batch normalization
         x = self.conv1(x)

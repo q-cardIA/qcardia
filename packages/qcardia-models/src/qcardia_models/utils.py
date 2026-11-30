@@ -1,5 +1,4 @@
-"""
-This module contains utility functions for the baseline-unet package.
+"""This module contains utility functions for the baseline-unet package.
 
 """
 
@@ -10,8 +9,7 @@ import torch
 
 
 def seed_everything(seed: int) -> None:
-    """
-    Sets the random seed for Python, NumPy, and PyTorch to ensure reproducibility. It also sets the `deterministic` flag for the
+    """Sets the random seed for Python, NumPy, and PyTorch to ensure reproducibility. It also sets the `deterministic` flag for the
     PyTorch backend to ensure that the results are reproducible across different runs.
 
     Example usage:
@@ -26,7 +24,6 @@ def seed_everything(seed: int) -> None:
     Returns:
         None
     """
-
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)

@@ -7,7 +7,7 @@ Classes:
 """
 
 import torch
-import torch.nn as nn
+from torch import nn
 
 from qcardia_models.models.building_blocks import Encoder, MultiLayerPerceptron
 

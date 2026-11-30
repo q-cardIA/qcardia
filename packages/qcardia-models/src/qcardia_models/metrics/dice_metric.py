@@ -1,5 +1,4 @@
-"""
-This module contains metric classes and functions for evaluating the
+"""This module contains metric classes and functions for evaluating the
 models implemented in this package.
 
 Classes:

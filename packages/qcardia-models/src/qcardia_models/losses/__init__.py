@@ -1,9 +1,9 @@
 __all__ = [
-    "NTXentLoss",
     "DiceCELoss",
     "DiceLoss",
     "EarlyStopper",
     "MultiScaleLoss",
+    "NTXentLoss",
 ]
 
 from qcardia_models.losses.contrastive_loss import NTXentLoss

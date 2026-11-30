@@ -1,5 +1,4 @@
-"""
-This module contains utility classes and functions for training and evaluating the
+"""This module contains utility classes and functions for training and evaluating the
 models implemented in this package.
 
 Classes:
