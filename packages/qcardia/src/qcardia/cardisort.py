@@ -123,17 +123,27 @@ SIEMENS_SEPARATE_DESCRIPTION_PART = "_map"
 SIEMENS_SEPARATE_DESCRIPTION_ENDINGS = ("seg", "rr")
 
 
-def _siemens_group_key(header: pydicom.Dataset, sequence_dir: Path) -> tuple[str, str]:
-    """The ProtocolName, and the marker of a derived series (see
-    SIEMENS_SEPARATE_DESCRIPTION_PART), so derived series form their own group."""
+def _siemens_group_key(
+    header: pydicom.Dataset, sequence_dir: Path
+) -> tuple[str, str, str]:
+    """The key that puts the Siemens series of one acquisition in one group.
+
+    The FrameOfReferenceUID, the ProtocolName, and the marker of a derived series
+    (see SIEMENS_SEPARATE_DESCRIPTION_PART), so derived series form their own
+    group. The FrameOfReferenceUID separates two acquisitions that share a
+    protocol but were planned on different geometry, e.g. after the patient was
+    repositioned. It is not enough on its own, because unrelated acquisitions of
+    one exam share it.
+    """
+    frame_of_reference = str(getattr(header, "FrameOfReferenceUID", "") or "")
     protocol = str(getattr(header, "ProtocolName", "")) or sequence_dir.name
     description = str(getattr(header, "SeriesDescription", "")).strip().lower()
     if SIEMENS_SEPARATE_DESCRIPTION_PART in description:
-        return protocol, SIEMENS_SEPARATE_DESCRIPTION_PART
+        return frame_of_reference, protocol, SIEMENS_SEPARATE_DESCRIPTION_PART
     for ending in SIEMENS_SEPARATE_DESCRIPTION_ENDINGS:
         if description.endswith(ending):
-            return protocol, ending
-    return protocol, ""
+            return frame_of_reference, protocol, ending
+    return frame_of_reference, protocol, ""
 
 
 def read_series_header(sequence_dir: Path) -> pydicom.Dataset | None:
@@ -152,21 +162,103 @@ def read_series_header(sequence_dir: Path) -> pydicom.Dataset | None:
     return None
 
 
+# Largest step in acquisition time, within one group key, for two directories to
+# be parts of one acquisition rather than a repeat of it later in the exam. On
+# real Siemens data the parts of one acquisition (a magnitude/PSIR pair, or a
+# perfusion run's AIF, MoCo and LR series) were within about 3 seconds of each
+# other, and a repeated "Aortic Flow" acquisition under the same protocol was
+# about 58 seconds later. 15 sits with a wide margin on both sides of that gap.
+# Acquisition time is used rather than the step in SeriesNumber, because the
+# vendors number their series too differently for one threshold to suit them all.
+GROUP_TIME_WINDOW_SECONDS = 15
+
+
+def get_acquisition_time_seconds(header: pydicom.Dataset) -> float | None:
+    """The time of day a series was acquired, in seconds since midnight.
+
+    AcquisitionDateTime is tried first, because some enhanced (multi-frame)
+    instances carry it at the top level while the plain time fields below are
+    per-frame or absent. Then AcquisitionTime, SeriesTime and ContentTime.
+
+    Returns:
+        The time of day in seconds, or None when no field is readable at the top
+        level (e.g. an enhanced instance whose only timing is per-frame).
+    """
+    # (keyword, index where the time of day starts): AcquisitionDateTime is DT
+    # (YYYYMMDDHHMMSS...), the three others are TM (HHMMSS...).
+    for keyword, time_start in (
+        ("AcquisitionDateTime", 8),
+        ("AcquisitionTime", 0),
+        ("SeriesTime", 0),
+        ("ContentTime", 0),
+    ):
+        value = getattr(header, keyword, None)
+        if not value:
+            continue
+        value = str(value).strip()
+        for sign in ("+", "-"):  # drop a DT field's optional UTC offset
+            offset_index = value.find(sign, time_start)
+            if offset_index != -1:
+                value = value[:offset_index]
+        time_part = value[time_start:]
+        try:
+            # A TM value can legally stop after the hours or the minutes.
+            hours = int(time_part[0:2])
+            minutes = int(time_part[2:4]) if time_part[2:4] else 0
+            seconds = float(time_part[4:]) if time_part[4:] else 0.0
+        except ValueError:
+            continue
+        return hours * 3600 + minutes * 60 + seconds
+    return None
+
+
+def _cluster_by_acquisition_time(
+    group: list[Path], acquisition_times: dict[Path, float | None]
+) -> list[list[Path]]:
+    """Split a group of directories wherever their acquisition times step by more
+    than GROUP_TIME_WINDOW_SECONDS, so a repeat of the same protocol later in the
+    exam forms a group of its own.
+
+    Each step is measured against the directory before it, so a run of many close
+    parts stays together however long the run lasts. A directory without a
+    readable time stays where it is: a split needs a measured step, and putting
+    such a directory on its own would break up an export whose only timing is
+    per-frame.
+    """
+    clusters = [[]]
+    previous = None
+    for sequence_dir in group:
+        time = acquisition_times.get(sequence_dir)
+        if (
+            time is not None
+            and previous is not None
+            and time - previous > GROUP_TIME_WINDOW_SECONDS
+        ):
+            clusters.append([])
+        clusters[-1].append(sequence_dir)
+        if time is not None:
+            previous = time
+    return clusters
+
+
 def group_sequence_dirs(sequence_dirs: list[Path]) -> list[list[Path]]:
     """The sequence directories that cardisort classifies together.
 
     A Philips or GE directory is one series and is classified alone. Siemens
     stores the parts of one acquisition (e.g. the AIF, LR and MoCo series of a
     perfusion run) as separate series with the same ProtocolName, so Siemens
-    directories are grouped by ProtocolName and ordered by series number.
-    Derived series (see SIEMENS_SEPARATE_DESCRIPTION_PART) form a group of
-    their own within their protocol.
+    directories are grouped by FrameOfReferenceUID and ProtocolName and ordered
+    by series number. Derived series (see SIEMENS_SEPARATE_DESCRIPTION_PART) form
+    a group of their own within their protocol. Each group is then split where
+    the acquisition times step (see _cluster_by_acquisition_time), so a repeat of
+    the same protocol later in the exam is classified on its own.
 
     Returns:
         The groups, each a list of directories.
     """
     groups = {}
     series_numbers = {}
+    acquisition_times = {}
     for d in sequence_dirs:
         header = read_series_header(d)
         if header is None or "siemens" not in str(
@@ -176,10 +268,14 @@ def group_sequence_dirs(sequence_dirs: list[Path]) -> list[list[Path]]:
             continue
         groups.setdefault(_siemens_group_key(header, d), []).append(d)
         series_numbers[d] = int(getattr(header, "SeriesNumber", 0) or 0)
+        acquisition_times[d] = get_acquisition_time_seconds(header)
 
     return [
-        sorted(group, key=lambda d: series_numbers.get(d, 0))
+        cluster
         for group in groups.values()
+        for cluster in _cluster_by_acquisition_time(
+            sorted(group, key=lambda d: series_numbers.get(d, 0)), acquisition_times
+        )
     ]
 
 
