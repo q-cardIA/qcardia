@@ -44,7 +44,7 @@ user-interface dependency.
 
 ## Requirements
 
-- Python 3.10 or later. Tested most thoroughly on 3.11.9.
+- Python 3.11 or later. Tested most thoroughly on 3.11.9.
 - PyTorch 2.3.1 is the tested version. Install it first and confirm GPU availability.
   See the PyTorch [previous versions guide](https://pytorch.org/get-started/previous-versions/#v231).
 

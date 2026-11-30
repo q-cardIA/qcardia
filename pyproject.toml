@@ -74,8 +74,9 @@ ignore = [
     "PERF403",  # Allow explicit loops instead of requiring dict comprehensions
 ]
 
-# No automatic fixes while the backlog is worked through by hand. Step 9 restores
-# fixable = ["ALL"] and runs `ruff check --fix` as one reviewable commit.
+# The rule set above reports about 1900 findings on code that already works. They are
+# cleared by hand, a family at a time, so that each change is read before it lands.
+# Set fixable = ["ALL"] again once that backlog is empty.
 fixable = []
 unfixable = []
 
