@@ -154,18 +154,18 @@ def load_dicom_data(folder):
     for file in files:
         the_ds = pydicom.read_file(file)
 
-        assert (
-            "SeriesInstanceUID" in the_ds
-        ), f"Invalid Dicom file: SeriesInstanceUID not found in {file}"
-        assert (
-            "InstanceNumber" in the_ds
-        ), f"Invalid Dicom file: InstanceNumer not found in {file}"
-        assert (
-            "ImageOrientationPatient" in the_ds
-        ), f"Invalid Dicom file: ImageOrientationPatient not found in {file}"
-        assert (
-            "ImagePositionPatient" in the_ds
-        ), f"Invalid Dicom file: ImagePositionPatient not found in {file}"
+        assert "SeriesInstanceUID" in the_ds, (
+            f"Invalid Dicom file: SeriesInstanceUID not found in {file}"
+        )
+        assert "InstanceNumber" in the_ds, (
+            f"Invalid Dicom file: InstanceNumer not found in {file}"
+        )
+        assert "ImageOrientationPatient" in the_ds, (
+            f"Invalid Dicom file: ImageOrientationPatient not found in {file}"
+        )
+        assert "ImagePositionPatient" in the_ds, (
+            f"Invalid Dicom file: ImagePositionPatient not found in {file}"
+        )
 
         all_dicom_data.append(the_ds)
         slice_position.append(the_ds.ImagePositionPatient)
@@ -206,7 +206,7 @@ def load_dicom_data(folder):
                 zip(slice_tmp_position, image_array), key=lambda pair: pair[0]
             )
         ]
-        slices_dict[f"slice{i+1:02}"] = {
+        slices_dict[f"slice{i + 1:02}"] = {
             "pixel_array": np.transpose(sorted_image_array, (1, 2, 0)),
             "slice_position": the_slice_positions[i],
             "meta_data": sorted_list_of_meta_data,

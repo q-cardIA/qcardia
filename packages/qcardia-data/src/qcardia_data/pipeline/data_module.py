@@ -2,7 +2,7 @@
 Contains the high level DataModule class, which makes dataloaders based on a config.
 
 Classes:
-- DataModule: A class for providing dataloaders for the training, validation, and test 
+- DataModule: A class for providing dataloaders for the training, validation, and test
     datasets, while handling caching and building transforms based on a config dict.
 
 Example usage for training/validation dataloaders:
