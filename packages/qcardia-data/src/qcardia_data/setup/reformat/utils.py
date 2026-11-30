@@ -114,7 +114,7 @@ def get_ed_es_idxs(cine_gt: np.ndarray) -> tuple[int, int]:
 
 
 def reorder_df_columns(df: pd.DataFrame) -> pd.DataFrame:
-    """reorder the columns of a dataframe to have the SubjectID and Pathology columns
+    """Reorder the columns of a dataframe to have the SubjectID and Pathology columns
     first.
 
     Args:
@@ -225,7 +225,6 @@ def get_slices_from_positions(positions, orientations):
     Returns:
         _description_
     """
-
     true_positions = []
     for i in range(len(positions)):
         true_positions.append(

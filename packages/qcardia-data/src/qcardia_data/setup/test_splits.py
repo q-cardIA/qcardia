@@ -55,7 +55,7 @@ def test_subjects_kcl(data_path: Path):
 
 
 def test_subjects_emidec():
-    return [f"{subject_id:03}" for subject_id in range(0, 12)]
+    return [f"{subject_id:03}" for subject_id in range(12)]
 
 
 def test_subjects_myops():

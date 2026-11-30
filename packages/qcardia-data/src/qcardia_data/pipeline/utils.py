@@ -136,7 +136,7 @@ def build_sampler_weights(
 
 
 def print_dataset_summary(name: str, nr_files: int, nr_subjects: int) -> None:
-    """print number of cached files and subjects, if any
+    """Print number of cached files and subjects, if any
 
     Args:
         name (str): name of the dataset split

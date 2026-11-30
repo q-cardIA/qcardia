@@ -30,16 +30,16 @@ def sample_from_csv_by_group(
 
 
 def print_dict(d: dict, prepend: str = "", max_len: int = 256) -> None:
-    """recursively print dictionary with formatting.
+    """Recursively print dictionary with formatting.
 
     Args:
         d (dict): dictionary to print
         prepend (str, optional): string to prepend to each line. Defaults to "".
         max_len (int, optional): maximum length of each line. Defaults to 256.
     """
-    key_max_len = min(max([len(key) for key in d.keys()]) + len(prepend) + 2, max_len)
-    value_max_len = min(max([len(str(d[key])) for key in d.keys()]) + 2, max_len)
-    for key in d.keys():
+    key_max_len = min(max([len(key) for key in d]) + len(prepend) + 2, max_len)
+    value_max_len = min(max([len(str(d[key])) for key in d]) + 2, max_len)
+    for key in d:
         if isinstance(d[key], torch.Tensor) and torch.numel(d[key]) >= 10:
             # print tensor properties for large tensors
             print(f"{prepend + key + ' - tensor properties:'}")
@@ -58,7 +58,7 @@ def print_dict(d: dict, prepend: str = "", max_len: int = 256) -> None:
         else:
             print(
                 f"{prepend + key + ':':{key_max_len}}"
-                + f"{str(d[key]):{value_max_len}}{type(d[key])}"
+                + f"{d[key]!s:{value_max_len}}{type(d[key])}"
             )
 
 
@@ -125,8 +125,7 @@ def load_file(file_path: Path):
         with open(file_path) as f:
             file_contents = yaml.load(f, Loader=yaml.FullLoader)
         return file_contents
-    else:
-        raise NotImplementedError(f"`{suffix}` not supported")
+    raise NotImplementedError(f"`{suffix}` not supported")
 
 
 def read_dataset_csv(csv_path):

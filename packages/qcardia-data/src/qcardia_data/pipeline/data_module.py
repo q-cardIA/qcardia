@@ -1,5 +1,4 @@
-"""
-Contains the high level DataModule class, which makes dataloaders based on a config.
+"""Contains the high level DataModule class, which makes dataloaders based on a config.
 
 Classes:
 - DataModule: A class for providing dataloaders for the training, validation, and test
@@ -56,7 +55,6 @@ class DataModule:
         """Setup the data module by caching the dataset and building the transforms and
         paths of to each individual cached data dict.
         """
-
         # cache dataset if it doesn't exist yet
         self.data_cacher.cache_dataset(overwrite=False)
 
@@ -133,7 +131,6 @@ class DataModule:
         Returns:
             monai.data.DataLoader: A monai DataLoader object.
         """
-
         # Build dataset from cached data dicts with appropriate preset transform
         data_dicts = [{self.cached_path_key: path} for path in self.paths[dataset_type]]
         transform = (
