@@ -43,8 +43,15 @@ def test_other_derived_reconstructions_are_kept(tmp_path):
     assert _descriptions(tmp_path / "s") == ["moco", "psir", "t1map"]
 
 
-@pytest.mark.parametrize("value", ["R10", "R1MAP", "NOTR1"])
-def test_a_value_that_only_contains_r1_is_kept(tmp_path, value):
+def test_a_seg_instance_is_left_out(tmp_path):
+    _write_instance(tmp_path / "s", "kept", ["ORIGINAL", "PRIMARY", "M", "DIS2D"])
+    _write_instance(tmp_path / "s", "seg", ["ORIGINAL", "PRIMARY", "M", "DIS2D", "SEG"])
+
+    assert _descriptions(tmp_path / "s") == ["kept"]
+
+
+@pytest.mark.parametrize("value", ["R10", "R1MAP", "NOTR1", "SEGMENTATION", "SEGS"])
+def test_a_value_that_only_contains_a_skipped_one_is_kept(tmp_path, value):
     _write_instance(tmp_path / "s", "kept", ["DERIVED", "PRIMARY", "M", value])
 
     assert _descriptions(tmp_path / "s") == ["kept"]
@@ -59,10 +66,11 @@ def test_a_secondary_capture_instance_is_still_left_out(tmp_path):
     assert _descriptions(tmp_path / "s") == ["kept"]
 
 
-def test_a_directory_of_only_r1_instances_gives_nothing(tmp_path):
+@pytest.mark.parametrize("value", ["R1", "SEG"])
+def test_a_directory_of_only_skipped_instances_gives_nothing(tmp_path, value):
     for index in range(3):
         _write_instance(
-            tmp_path / "s", f"r1_{index}", ["DERIVED", "PRIMARY", "M", "R1", "PERF"]
+            tmp_path / "s", f"{value}_{index}", ["DERIVED", "PRIMARY", "M", value, "PERF"]
         )
 
     assert load_series_datasets(tmp_path / "s") == []
