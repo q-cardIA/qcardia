@@ -31,6 +31,7 @@ from skimage.measure import find_contours
 from torch.nn import functional as F
 
 import qcardia.utils as utils
+from qcardia.analysis import landmark_points
 from qcardia.disambiguate import is_phase_image
 from qcardia.inference import (
     InferenceConfig,
@@ -95,21 +96,23 @@ class BaseSeries:
         Returns:
             np.ndarray: The predicted segmentation for the DICOM data.
         """
-        self._run_model(wandb_run_path)
+        self._segmentation_prediction, _ = self._run_model(wandb_run_path)
         return self._segmentation_prediction
 
-    def save_predictions(self, output_path: Path) -> None:
+    def save_predictions(self, output_path: Path, prediction: np.ndarray | None = None) -> None:
         """
         Saves the segmentation predictions to the specified path.
 
         Args:
             output_path (Path): The path to save the segmentation predictions.
+            prediction (np.ndarray): The array to save. Defaults to the most recent
+                segmentation prediction.
         """
         output_path.mkdir(parents=True, exist_ok=True)
+        if prediction is None:
+            prediction = self._segmentation_prediction
 
-        seg_prediction = np.transpose(self._segmentation_prediction).astype(np.uint8)[
-            ..., ::-1
-        ]
+        seg_prediction = np.transpose(prediction).astype(np.uint8)[..., ::-1]
         if len(seg_prediction.shape) == 4:
             for i in range(seg_prediction.shape[-2]):
                 seg_nib = nib.Nifti1Image(seg_prediction[..., i, :], np.eye(4))
@@ -125,7 +128,9 @@ class BaseSeries:
         lax_dicom_dir: Path = None,
         lax_model_path: Path = None,
         withhold_la_conditioning: bool = False,
-    ) -> None:
+        *,
+        keep_logits: bool = False,
+    ) -> tuple[np.ndarray, np.ndarray | None]:
         """
         Runs the model inference on preprocessed slices.
 
@@ -139,6 +144,13 @@ class BaseSeries:
             withhold_la_conditioning (bool): Run a conditioned model without its
                 LA vectors on purpose, to measure how much they contribute.
                 Without this, doing so by omission raises.
+            keep_logits (bool): Also return the per-class logits. They are as large as
+                the output has classes, so a caller that only needs hard labels, which
+                is every segmentation caller, leaves them out.
+
+        Returns:
+            tuple[np.ndarray, np.ndarray | None]: The hard-labelled prediction in the
+                original image space, and the per-class logits when asked for.
         """
         preprocessed_slices = self._preproccess_slices(
             self._get_array(image_type=image_type)
@@ -201,7 +213,44 @@ class BaseSeries:
             rescale_model_output, dim=1, keepdim=True
         ).float()
 
-        self._segmentation_prediction = self._postprocess_output(model_prediction)
+        return (
+            self._postprocess_output(model_prediction),
+            self._pad_to_original_shape(rescale_model_output) if keep_logits else None,
+        )
+
+    def _pad_to_original_shape(self, tensor: torch.Tensor) -> np.ndarray:
+        """
+        Places a (batch, nr_classes, source_height, source_width) tensor into a zero-padded
+        array at the original, pre-border-stripped image shape, using the border offsets
+        recorded during preprocessing. The batch is one entry per slice, or per slice and
+        frame where the series has several.
+
+        Args:
+            tensor (torch.Tensor): Per-class model output at source resolution.
+
+        Returns:
+            np.ndarray: The tensor placed in the original image shape.
+        """
+        original_shape_output = np.zeros(
+            (
+                tensor.shape[0],
+                tensor.shape[1],
+                int(self.inference_dict["original_shape"][-2]),
+                int(self.inference_dict["original_shape"][-1]),
+            ),
+            dtype=np.float32,
+        )
+        original_shape_output[
+            ...,
+            self.inference_dict["border_indices"][0] : self.inference_dict[
+                "border_indices"
+            ][1],
+            self.inference_dict["border_indices"][2] : self.inference_dict[
+                "border_indices"
+            ][3],
+        ] = tensor.numpy().astype(np.float32)
+
+        return original_shape_output
 
     def _load_data(self):
         """
@@ -710,7 +759,7 @@ class CineSeries(BaseSeries):
         Returns:
             np.ndarray: The predicted segmentation for the DICOM data.
         """
-        self._run_model(
+        self._segmentation_prediction, _ = self._run_model(
             wandb_run_path,
             lax_dicom_dir=lax_dicom_dir,
             lax_model_path=lax_model_path,
@@ -1191,9 +1240,58 @@ class LGESeries(BaseSeries):
         if center_image is not None:
             self._run_crop_model(wandb_run_path, center_image, image_type="psir")
         else:
-            self._run_model(wandb_run_path, image_type="psir")
+            self._segmentation_prediction, _ = self._run_model(
+                wandb_run_path, image_type="psir"
+            )
 
         return self._segmentation_prediction
+
+    def predict_rv_insertion_points(self, wandb_run_path: Path) -> None:
+        """
+        Run the RV insertion point model. Its output is held apart from the segmentation
+        prediction so that it can sit alongside a scar segmentation already predicted on
+        this instance.
+
+        Args:
+            wandb_run_path (Path): The path to the WandB run directory.
+        """
+        self._rv_insertion_prediction, self._rv_insertion_logits = self._run_model(
+            wandb_run_path, image_type="psir", keep_logits=True
+        )
+
+    def get_rv_insertion_points(self) -> list[list[list[float] | None]]:
+        """
+        One landmark per slice for each foreground class of the most recent
+        `predict_rv_insertion_points` call. The classes keep the order the model was
+        trained with: each marks a point rather than a region.
+
+        Returns:
+            list: One entry per slice, each holding a [row, col] pixel coordinate per class,
+                or None for a class the model did not predict in that slice.
+        """
+        return landmark_points(self._rv_insertion_prediction, self._rv_insertion_logits)
+
+    def save_rv_insertion_points(self, output_path: Path, points: list | None = None) -> None:
+        """
+        Save the landmark points as a sparse label volume, each landmark marked at a single
+        voxel by its class index, in the same image space as the segmentation prediction.
+
+        Args:
+            output_path (Path): The path to save the landmark points to.
+            points (list): Points as returned by `get_rv_insertion_points`. Defaults to
+                computing them afresh.
+        """
+        if points is None:
+            points = self.get_rv_insertion_points()
+
+        points_array = np.zeros_like(self._rv_insertion_prediction)
+        for slice_index, slice_points in enumerate(points):
+            for class_index, point in enumerate(slice_points, start=1):
+                if point is not None:
+                    row, col = point
+                    points_array[slice_index, round(row), round(col)] = class_index
+
+        self.save_predictions(output_path, points_array)
 
 
 class PerfusionSeries(BaseSeries):
