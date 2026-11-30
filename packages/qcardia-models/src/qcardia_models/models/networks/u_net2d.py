@@ -67,7 +67,7 @@ class UNet2d(nn.Module):
             The logits at each output resolution, highest resolution first. Output k has
             shape (N, nr_output_classes, H / 2^k, W / 2^k).
         """
-        # reverse order to match upsampling order
+        # The decoder expects the encoder features with the lowest resolution first.
         encoder_features = self.encoder(x)[::-1]
         decoder_outputs = self.decoder(encoder_features[0], encoder_features[1:])
         return decoder_outputs
