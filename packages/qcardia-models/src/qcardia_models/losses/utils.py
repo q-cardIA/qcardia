@@ -58,8 +58,9 @@ class EarlyStopper:
         Returns:
             True if training should stop, else False.
         """
-        # TODO: Epochs within min_delta above the minimum do not change the counter,
-        # which is uncommon for early stopping. Check if this is intended.
+        # TODO: https://github.com/q-cardIA/qcardia/issues/79 - Early stopping seems
+        # unnecessary and is implemented weirdly; epochs within min_delta above the
+        # minimum do not change the counter.
         if validation_loss < self.min_validation_loss:
             self.min_validation_loss = validation_loss
             self.counter = 0
