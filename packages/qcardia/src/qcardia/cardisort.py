@@ -190,11 +190,12 @@ SECONDARY_CAPTURE_SOP_CLASS_PREFIX = "1.2.840.10008.5.1.4.1.1.7"
 
 
 # ImageType values that mark an image the classifier must not see. An R1 image
-# holds pixels converted from signal intensity to R1. The reformat that builds
-# the training data drops them by the same tag, so the classifier never saw one
-# while it was trained. The value is matched exactly, so a value that merely
-# contains it is kept.
-SKIPPED_IMAGE_TYPE_VALUES = {"R1"}
+# holds pixels converted from signal intensity to R1. A SEG image is a
+# segmentation of an acquisition rather than an acquired image. The reformat
+# that builds the training data drops both by the same tag, so the classifier
+# never saw one while it was trained. Each value is matched exactly, so a value
+# that merely contains one of them is kept.
+SKIPPED_IMAGE_TYPE_VALUES = {"R1", "SEG"}
 
 
 def _is_skipped_image(ds: pydicom.Dataset) -> bool:
