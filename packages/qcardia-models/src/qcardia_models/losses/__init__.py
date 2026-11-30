@@ -1,3 +1,5 @@
+"""Losses and training utilities for segmentation and contrastive pretraining."""
+
 __all__ = [
     "DiceCELoss",
     "DiceLoss",

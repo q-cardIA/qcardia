@@ -1,3 +1,5 @@
+"""Metrics for evaluating segmentation models."""
+
 __all__ = [
     "DiceMetric",
 ]

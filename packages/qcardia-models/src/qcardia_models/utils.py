@@ -1,4 +1,4 @@
-"""This module contains utility functions for the baseline-unet package."""
+"""Utility functions for the qcardia-models package."""
 
 import random
 
@@ -7,20 +7,14 @@ import torch
 
 
 def seed_everything(seed: int) -> None:
-    """Sets the random seed for Python, NumPy, and PyTorch to ensure reproducibility. It also sets the `deterministic` flag for the
-    PyTorch backend to ensure that the results are reproducible across different runs.
+    """Sets the random seeds of Python, NumPy and PyTorch for reproducible results.
 
-    Example usage:
-        import utils
-
-    # Set the random seed to 42
-    utils.seed_everything(42)
+    Also makes cuDNN use deterministic algorithms and disables the cuDNN benchmark mode.
+    Other PyTorch operations can still be nondeterministic, because
+    torch.use_deterministic_algorithms is not enabled for ease of use.
 
     Args:
         seed: The random seed to use.
-
-    Returns:
-        None
     """
     random.seed(seed)
     np.random.seed(seed)

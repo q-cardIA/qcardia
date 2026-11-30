@@ -1,22 +1,36 @@
+"""Normalized temperature-scaled cross-entropy (NT-Xent) loss for contrastive learning.
+
+Typical usage example::
+
+  loss_function = NTXentLoss(temperature=0.1, threshold=0.1)
+  # features: shape (2 * batch_size, feature_size), features 2k and 2k + 1 come from
+  # two augmentations of the same image
+  # labels: shape (2 * batch_size,), or None for the unsupervised loss
+  loss = loss_function(features, labels)
+  loss.backward()
+"""
+
 import torch
 from torch import nn
 
 
 class NTXentLoss(nn.Module):
-    """Supervised/unsupervised normalized temperature-scaled cross entropy loss.
+    """Supervised or unsupervised NT-Xent loss.
 
-    Supports unsupervised loss of SimCLR (https://arxiv.org/abs/2002.05709) and
-        supervised/live loss of Positional Contrastive Learning for Volumetric
-        Medical Image Segmentation (https://arxiv.org/abs/2106.09157).
+    Normalized temperature-scaled cross-entropy (NT-Xent) loss, which supports the
+    unsupervised loss of SimCLR (https://arxiv.org/abs/2002.05709) and the supervised
+    (live) loss of Positional Contrastive Learning (https://arxiv.org/abs/2106.09157).
+    For each feature i, the loss is the mean of -log(exp(s_ij) / sum_k exp(s_ik)) over
+    its positive pairs j, with s the cosine similarity divided by the temperature and k
+    all other features. The loss is averaged over the features.
 
     Attributes:
-        temperature (float, optional): Temperature used for scaling of the
-            similarity values. Defaults to 0.07.
-        threshold (float | None, optional): Positive pair thresholds for a
-            supervised version of the loss. Can be set to None to force unsupervised
-            contrastive loss (causing error when providing labels). Defaults to 0.1.
-        cyclic_relative_labels (bool, optional): evaluate labels as cyclic (assuming
-            interval [0, 1]). Defaults to False.
+        temperature: A float temperature that scales the cosine similarities.
+        threshold: A float label deviation below which two features are a positive pair,
+            or None for the unsupervised loss only.
+        cyclic_relative_labels: A flag indicating whether the labels are cyclic on the
+            interval [0, 1].
+        cosine_similarity: The cosine similarity module.
     """
 
     def __init__(
@@ -25,6 +39,17 @@ class NTXentLoss(nn.Module):
         threshold: float | None = 0.1,
         cyclic_relative_labels: bool = False,
     ):
+        """Initializes the NT-Xent loss.
+
+        Args:
+            temperature: The temperature that scales the cosine similarities. Defaults
+                to 0.07.
+            threshold: The label deviation below which two features are a positive pair
+                in the supervised loss. None allows only the unsupervised loss, and
+                labels then cause an error. Defaults to 0.1.
+            cyclic_relative_labels: A flag indicating whether the labels are cyclic on
+                the interval [0, 1], so that 0 and 1 are equal. Defaults to False.
+        """
         super().__init__()
         self.threshold = threshold
         self.temperature = temperature
@@ -32,22 +57,21 @@ class NTXentLoss(nn.Module):
         self.cosine_similarity = nn.CosineSimilarity(dim=-1)
 
     def forward(self, features: torch.Tensor, labels: torch.Tensor | None = None):
-        """Compute supervised loss from features and labels, or unsupervised loss from
-            features.
+        """Calculates the supervised or unsupervised NT-Xent loss.
 
-        Expects a batch where every 2 features come from 2 different augmentations of
-            the same image. This results in the many 2 * batch_size shapes, where
-            batch_size is the original batch size of unqiue images, before making any
-            copies for augmentation.
+        Without labels, the features 2k and 2k + 1 must come from two augmentations of
+        the same image, and these are the only positive pairs. With labels, all pairs of
+        different features with a label deviation below the threshold are positive
+        pairs. Each feature must have at least one positive pair.
 
         Args:
-            features (torch.Tensor): features, shape: [2 * batch_size, feature_size]
-            labels (torch.Tensor | None, optional): labels for live contrastive pairing,
-                shape: [2 * batch_size]. Can be set to None for unsupervised contrastive
-                loss. Defaults to None.
+            features: The features, shape (2 * batch_size, feature_size), with
+                batch_size the number of original images.
+            labels: The labels for the supervised loss, shape (2 * batch_size,), or None
+                for the unsupervised loss. Defaults to None.
 
         Returns:
-            torch.Tensor: normalized temperature-scaled cross entropy loss
+            A scalar tensor with the loss.
         """
         nr_features = features.shape[0]
 
