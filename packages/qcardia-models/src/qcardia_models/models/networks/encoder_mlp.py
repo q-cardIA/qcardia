@@ -1,4 +1,4 @@
-"""A module containing a 2D U-Net encoder + multilayer perceptron implementation for 
+"""A module containing a 2D U-Net encoder + multilayer perceptron implementation for
     U-Net pretraining.
 
 Classes:

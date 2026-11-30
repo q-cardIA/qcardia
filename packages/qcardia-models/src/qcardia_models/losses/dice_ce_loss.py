@@ -2,11 +2,11 @@
 This module contains loss classes and functions for training and evaluating the
 models implemented in this package.
 
-Classes: 
-- DiceLoss: Calculates the Dice loss for a given set of predicted and ground truth 
-segmentation masks. 
-- DiceCELoss: Calculates a combination of cross-entropy and Dice loss for a given set 
-of predicted and ground truth segmentation masks. 
+Classes:
+- DiceLoss: Calculates the Dice loss for a given set of predicted and ground truth
+segmentation masks.
+- DiceCELoss: Calculates a combination of cross-entropy and Dice loss for a given set
+of predicted and ground truth segmentation masks.
 
 """
 

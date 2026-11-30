@@ -2,7 +2,7 @@
 This module contains metric classes and functions for evaluating the
 models implemented in this package.
 
-Classes: 
+Classes:
 - DiceMetric: Calculates the Dice coefficient for a given set of predicted and
 ground truth segmentation masks.
 

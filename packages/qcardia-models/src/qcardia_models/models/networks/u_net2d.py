@@ -1,9 +1,9 @@
 """A module containing a 2D U-Net implementation for image segmentation.
 
-The U-Net architecture consists of an encoder and a decoder, with skip connections 
-between corresponding encoder and decoder layers. The encoder consists of a series of 
-convolutional blocks with max pooling, while the decoder consists of a series of 
-transposed convolutional blocks with concatenation of the corresponding encoder 
+The U-Net architecture consists of an encoder and a decoder, with skip connections
+between corresponding encoder and decoder layers. The encoder consists of a series of
+convolutional blocks with max pooling, while the decoder consists of a series of
+transposed convolutional blocks with concatenation of the corresponding encoder
 features and upsampling.
 
 Classes:
