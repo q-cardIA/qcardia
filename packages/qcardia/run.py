@@ -15,6 +15,7 @@ from qcardia.disambiguate import (
     disambiguate_duplicates,
     select_perfusion_series,
     summarize_sequence_dir,
+    try_deterministic_primary,
 )
 from qcardia.series import CineSeries, LGESeries, PerfusionSeries
 
@@ -74,7 +75,9 @@ for patient in patient_list[:]:
             continue
 
         candidates = [summarize_sequence_dir(d, load_series_datasets(d)) for d in dirs]
-        result = disambiguate_duplicates(class_label, candidates)
+        result = try_deterministic_primary(class_label, candidates) or (
+            disambiguate_duplicates(class_label, candidates)
+        )
         # for assessment in result["assessments"]:
         #     print(
         #         f"  {class_label}: {assessment['series']} -> "

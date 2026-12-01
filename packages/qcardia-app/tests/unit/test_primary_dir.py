@@ -68,3 +68,62 @@ def test_a_group_whose_directories_all_have_no_instances_falls_back(
     assert "candidates" not in stub  # the LLM was never asked
     assert primary in dirs
     assert not confident
+
+
+def test_the_model_is_not_asked_when_the_instance_counts_settle_the_group(
+    tmp_path, monkeypatch
+):
+    """A full stack beside a planning acquisition is settled without Ollama.
+
+    try_deterministic_primary resolves the group, so the model is never contacted.
+    """
+    asked = []
+    stack, planning = _dirs(tmp_path, ["full_stack", "planning"])
+    instances = {stack: 250, planning: 20}
+
+    monkeypatch.setattr(
+        dicom_model, "load_series_datasets", lambda d: ["x"] * instances[d]
+    )
+    monkeypatch.setattr(
+        dicom_model,
+        "summarize_sequence_dir",
+        lambda d, datasets: {"series": d.name, "n_instances": len(datasets)},
+    )
+    monkeypatch.setattr(
+        dicom_model, "disambiguate_duplicates", lambda *a: asked.append(a) or {}
+    )
+
+    primary, confident = _model()._resolve_primary_dir(
+        "CINE_SAX", [stack, planning], {}
+    )
+
+    assert asked == []
+    assert primary == stack
+    assert confident
+
+
+def test_the_model_is_asked_for_a_long_axis_group(tmp_path, monkeypatch):
+    """The same counts on a long axis settle nothing, so the group still goes out."""
+    asked = []
+    large, small = _dirs(tmp_path, ["large", "small"])
+    instances = {large: 125, small: 20}
+
+    monkeypatch.setattr(
+        dicom_model, "load_series_datasets", lambda d: ["x"] * instances[d]
+    )
+    monkeypatch.setattr(
+        dicom_model,
+        "summarize_sequence_dir",
+        lambda d, datasets: {"series": d.name, "n_instances": len(datasets)},
+    )
+
+    def disambiguate(class_label, candidates):
+        asked.append(class_label)
+        return {"primary_series": "small"}
+
+    monkeypatch.setattr(dicom_model, "disambiguate_duplicates", disambiguate)
+
+    primary, _ = _model()._resolve_primary_dir("CINE_4CH", [large, small], {})
+
+    assert asked == [("CINE", "4CH")]
+    assert primary == small
