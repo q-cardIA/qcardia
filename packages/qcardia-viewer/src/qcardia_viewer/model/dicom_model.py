@@ -713,7 +713,17 @@ class DICOMModel:
 
         prefix, _, plane_name = key.partition("_")
         try:
-            candidates = [summarize_sequence_dir(d, load_series_datasets(d)) for d in dirs]
+            loaded = [(d, load_series_datasets(d)) for d in dirs]
+            # A directory can hold no instance the classifier may see (see
+            # SKIPPED_IMAGE_TYPE_VALUES), while a label cache written before that
+            # filter still gives it a key. It cannot be summarized, so it is no
+            # candidate, and the others are still offered.
+            candidates = [
+                summarize_sequence_dir(d, datasets) for d, datasets in loaded if datasets
+            ]
+            if not candidates:
+                msg = f"no candidate of {key} holds a readable instance"
+                raise ValueError(msg)
             result = disambiguate_duplicates((prefix, plane_name), candidates)
             return next(d for d in dirs if d.name == result["primary_series"]), True
         except Exception as e:
