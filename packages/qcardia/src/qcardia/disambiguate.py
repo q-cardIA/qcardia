@@ -62,6 +62,12 @@ though only one of them is the intended diagnostic series for that class — \
 the others are typically low-res planning acquisitions, repeated/failed \
 localizer attempts, or otherwise not meant to be used downstream.
 
+The "series_description" field below is typed by hand at the scanner. It can \
+be abbreviated, inconsistent between sites, in an unexpected language, or \
+plainly misleading. Weigh it as supporting context rather than as a rule, and \
+prefer the fields the scanner writes itself — n_instances, series_number, \
+acquisition_time_seconds and image_type — wherever they say anything.
+
 Given the metadata below for each candidate series, identify which ONE series \
 is the primary series for this class, and briefly classify the role of each \
 of the others (planning, repeat, or other).
@@ -87,6 +93,19 @@ CLASS_PREFERENCES = {
 }
 
 
+def _acquisition_time_seconds(ds: pydicom.Dataset) -> float | None:
+    """The time of day a series was acquired, or None when no field is readable."""
+    for keyword in ("AcquisitionTime", "SeriesTime", "ContentTime"):
+        value = getattr(ds, keyword, None)
+        if not value:
+            continue
+        try:
+            return _dicom_time_to_seconds(value)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
 def summarize_sequence_dir(sequence_dir: Path, datasets: list[pydicom.Dataset]) -> dict:
     """DICOM metadata relevant to picking the primary series in a duplicate group."""
     ds0 = datasets[0]
@@ -98,6 +117,105 @@ def summarize_sequence_dir(sequence_dir: Path, datasets: list[pydicom.Dataset]) 
         "rows": getattr(ds0, "Rows", None),
         "columns": getattr(ds0, "Columns", None),
         "slice_thickness": getattr(ds0, "SliceThickness", None),
+        "acquisition_time_seconds": _acquisition_time_seconds(ds0),
+        "image_type": [str(v) for v in ds0.ImageType] if "ImageType" in ds0 else None,
+    }
+
+
+# A candidate holding fewer than this fraction of the instances of the largest
+# candidate of its group is a planning or pilot acquisition rather than the
+# diagnostic series.
+LOW_INSTANCE_COUNT_RATIO = 1 / 3
+
+# The plane whose instance count says anything. A short-axis series is a stack,
+# so its instance count scales with slice coverage and a planning acquisition
+# stands out by a wide margin. A long-axis series is one slice, so the count
+# separates different kinds of acquisition instead, and the larger one is often
+# the wrong series: over 275 long-axis groups of the development data the rule
+# contradicted the reviewed answer every time it decided, while over 118
+# short-axis groups it never did.
+INSTANCE_COUNT_PLANE = "SAX"
+
+# A count is only telling against another one, so a group needs this many
+# candidates that state one.
+COMPARABLE_CANDIDATES = 2
+
+
+def flag_low_instance_count(
+    class_label: tuple[str, str], candidates: list[dict]
+) -> dict[str, list[str]]:
+    """Which candidates hold far fewer instances than the largest of their group.
+
+    Args:
+        class_label: the (sequence, plane) the group was classified as. The
+            plane is part of the signature because the count says nothing
+            outside INSTANCE_COUNT_PLANE.
+        candidates: the summaries of the group, see `summarize_sequence_dir`.
+
+    Returns:
+        A reason per candidate name, empty where the candidate is not flagged.
+        Every list is empty for a plane other than INSTANCE_COUNT_PLANE, and
+        for a group where fewer than two candidates state a usable count.
+    """
+    empty = {c["series"]: [] for c in candidates}
+    if class_label[1] != INSTANCE_COUNT_PLANE:
+        return empty
+
+    counts = {
+        c["series"]: c.get("n_instances")
+        for c in candidates
+        if isinstance(c.get("n_instances"), int) and c["n_instances"] > 0
+    }
+    if len(counts) < COMPARABLE_CANDIDATES:
+        return empty
+
+    largest = max(counts.values())
+    flags = dict(empty)
+    for name, count in counts.items():
+        if count < LOW_INSTANCE_COUNT_RATIO * largest:
+            flags[name] = [
+                f"only {count} instances against {largest} for the largest "
+                "candidate of this group"
+            ]
+    return flags
+
+
+def try_deterministic_primary(
+    class_label: tuple[str, str], candidates: list[dict]
+) -> dict | None:
+    """The primary series of a group, where the instance counts settle it alone.
+
+    Uses only what the scanner writes itself, never series_description, which is
+    typed by hand. A group is settled when exactly one candidate is left after
+    `flag_low_instance_count`, so in practice only a short-axis group is.
+
+    Returns:
+        The shape `disambiguate_duplicates` returns, or None when the group
+        still needs the model.
+    """
+    flags = flag_low_instance_count(class_label, candidates)
+    if not any(flags.values()):
+        return None  # the counts set nothing apart, so they settled nothing
+    remaining = [c for c in candidates if not flags[c["series"]]]
+    if len(remaining) != 1:
+        return None
+
+    primary = remaining[0]["series"]
+    return {
+        "primary_series": primary,
+        "assessments": [
+            {
+                "series": c["series"],
+                "role": "primary" if c["series"] == primary else "planning",
+                "reasoning": (
+                    "The only candidate of this group without a far lower "
+                    "instance count than its peers."
+                    if c["series"] == primary
+                    else f"Set aside: {flags[c['series']][0]}."
+                ),
+            }
+            for c in candidates
+        ],
     }
 
 
@@ -111,11 +229,24 @@ def disambiguate_duplicates(
     Raises RuntimeError if Ollama is unreachable or returns an unparsable response.
     """
     sequence_name, plane_name = class_label
-    class_preference = CLASS_PREFERENCES.get(sequence_name)
+    preference = CLASS_PREFERENCES.get(sequence_name)
+    guidance = [preference] if preference else []
+    flagged = {
+        name: reasons
+        for name, reasons in flag_low_instance_count(class_label, candidates).items()
+        if reasons
+    }
+    if flagged:
+        listed = "\n".join(f"- {name}: {'; '.join(reasons)}" for name, reasons in flagged.items())
+        guidance.append(
+            "An automated check marked these candidates as unlikely to be the "
+            f"primary series, on their instance count alone:\n{listed}\n"
+            "Weigh it with the rest of the metadata."
+        )
     prompt = PROMPT_TEMPLATE.format(
         sequence_name=sequence_name,
         plane_name=plane_name,
-        class_preference=f"{class_preference}\n\n" if class_preference else "",
+        class_preference="\n\n".join(guidance) + "\n\n" if guidance else "",
         candidates_json=json.dumps(candidates, indent=2),
     )
 

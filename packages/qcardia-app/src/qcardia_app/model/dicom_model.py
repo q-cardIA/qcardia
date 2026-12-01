@@ -33,6 +33,7 @@ from qcardia.disambiguate import (
     select_lge_series,
     select_perfusion_series,
     summarize_sequence_dir,
+    try_deterministic_primary,
 )
 from qcardia.series import BaseSeries, CineSeries, FlowSeries, LGESeries, PerfusionSeries
 
@@ -724,7 +725,12 @@ class DICOMModel:
             if not candidates:
                 msg = f"no candidate of {key} holds a readable instance"
                 raise ValueError(msg)
-            result = disambiguate_duplicates((prefix, plane_name), candidates)
+            class_label = (prefix, plane_name)
+            # The instance counts settle a short-axis group on their own; only
+            # what they leave open needs the model.
+            result = try_deterministic_primary(class_label, candidates) or (
+                disambiguate_duplicates(class_label, candidates)
+            )
             return next(d for d in dirs if d.name == result["primary_series"]), True
         except Exception as e:
             logging.warning(
