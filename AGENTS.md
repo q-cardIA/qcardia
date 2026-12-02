@@ -31,3 +31,9 @@ Weights are not stored here. They load from a local Weights & Biases run directo
 
 This repo is public; our work uses medical images. Keep everything from the DICOM values out of commits, PR bodies, issues and tests. Counts, timings, protocol and sequence names are fine. Tests use stub data — never
 commit a real DICOM.
+
+## Skills
+
+Read the relevant skill before the action it governs, not after.
+
+- `.agents/skills/pull-request/SKILL.md` before creating or updating a PR.
