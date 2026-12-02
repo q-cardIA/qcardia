@@ -1,8 +1,11 @@
 # AGENTS
 
-All rules in this document are requirements — not suggestions. ALWAYS follow them.
+All rules in this document are requirements, not suggestions. ALWAYS follow them.
 
-No em-dashes anywhere in this repo's prose (SKILL.md files, docs, README.md, CHANGELOG.md, ADRs, changesets, code comments). Where a sentence reaches for one, rewrite it instead with a comma, colon, period, parentheses, or a conjunction, whichever the sentence actually wants; never do a blind character substitution.
+No em-dashes anywhere in this repo's prose (SKILL.md files, docs, README.md, 
+CHANGELOG.md, ADRs, changesets, code comments). Where a sentence reaches for one,
+rewrite it instead with a comma, colon, period, parentheses, or a conjunction, 
+whichever the sentence actually wants; never do a blind character substitution.
 
 ## What this project is
 
@@ -29,8 +32,9 @@ Weights are not stored here. They load from a local Weights & Biases run directo
 
 ## Patient data
 
-This repo is public; our work uses medical images. Keep everything from the DICOM values out of commits, PR bodies, issues and tests. Counts, timings, protocol and sequence names are fine. Tests use stub data — never
-commit a real DICOM.
+This repo is public; our work uses medical images. Keep everything from the DICOM 
+values out of commits, PR bodies, issues and tests. Counts, timings, protocol and 
+sequence names are fine. Tests use stub data. Never commit a real DICOM.
 
 ## Skills
 
