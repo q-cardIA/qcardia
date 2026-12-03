@@ -37,6 +37,7 @@ class DiceLoss(nn.Module):
     def __init__(
         self,
         class_weights: list[float],
+        *,
         logits_to_probabilities: bool = True,
         smooth: float = 1e-5,
     ) -> None:
