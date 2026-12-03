@@ -18,6 +18,8 @@ Typical usage example::
   model.set_encoder_requires_grad(False)  # freeze the encoder for finetuning
 """
 
+from collections.abc import Sequence
+
 import torch
 from torch import nn
 
@@ -35,7 +37,7 @@ class UNet2d(nn.Module):
     def __init__(
         self,
         nr_input_channels: int,
-        channels_list: list[int],
+        channels_list: Sequence[int],
         nr_output_classes: int,
         nr_output_scales: int = 1,
     ) -> None:
