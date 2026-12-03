@@ -53,9 +53,9 @@ class DiceLoss(nn.Module):
                 coefficient to prevent division by zero. Defaults to 1e-5.
         """
         super().__init__()
-        class_weights = torch.tensor(class_weights)
+        weights = torch.tensor(class_weights)
         # Normalize the class weights to sum to 1.
-        self.class_weights = (class_weights / torch.sum(class_weights)).unsqueeze(0)
+        self.class_weights = (weights / torch.sum(weights)).unsqueeze(0)
         self.logits_to_probabilities = logits_to_probabilities
         self.smooth = smooth
 
