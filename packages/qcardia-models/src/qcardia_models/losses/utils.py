@@ -14,7 +14,7 @@ Typical usage example::
 
 import numpy as np
 import torch
-from torch import Tensor, nn
+from torch import nn
 
 
 class EarlyStopper:
@@ -92,7 +92,9 @@ class MultiScaleLoss(nn.Module):
         super().__init__()
         self.loss_function = loss_function
 
-    def forward(self, outputs: list[Tensor], labels: Tensor) -> Tensor:
+    def forward(
+        self, outputs: list[torch.Tensor], labels: torch.Tensor
+    ) -> torch.Tensor:
         """Calculates the weighted sum of the losses at all scales.
 
         Args:

@@ -16,7 +16,7 @@ Typical usage example for 2D data::
 """
 
 import torch
-from torch import Tensor, nn
+from torch import nn
 
 
 class DiceLoss(nn.Module):
@@ -59,7 +59,7 @@ class DiceLoss(nn.Module):
         self.logits_to_probabilities = logits_to_probabilities
         self.smooth = smooth
 
-    def forward(self, outputs: Tensor, targets: Tensor) -> Tensor:
+    def forward(self, outputs: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
         """Calculates the Dice loss for the given predicted and ground truth masks.
 
         Args:
@@ -130,7 +130,7 @@ class DiceCELoss(nn.Module):
             smooth=dice_smooth,
         )
 
-    def forward(self, outputs: Tensor, targets: Tensor) -> Tensor:
+    def forward(self, outputs: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
         """Calculates the combined Dice and cross-entropy loss.
 
         Args:

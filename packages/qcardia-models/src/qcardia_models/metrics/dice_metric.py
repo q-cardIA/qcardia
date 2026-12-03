@@ -9,7 +9,7 @@ Typical usage example for 2D data::
 """
 
 import torch
-from torch import Tensor, nn
+from torch import nn
 
 
 class DiceMetric(nn.Module):
@@ -34,7 +34,7 @@ class DiceMetric(nn.Module):
         super().__init__()
         self.included_class_idxs = included_class_idxs
 
-    def forward(self, outputs: Tensor, targets: Tensor) -> Tensor:
+    def forward(self, outputs: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
         """Calculates the Dice coefficient of each included class.
 
         Args:
