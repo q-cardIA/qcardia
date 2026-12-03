@@ -26,8 +26,10 @@ uv sync
 This creates the virtual environment with all dependencies installed. It also installs the packages itself in editable mode, so any changes you make are immediately in effect and can be tested.
 
 ### Make your changes
+Always make your changes in a feature branch with a name which clearly shows what changes will be done on this branch.
+
 #### Testing
-We are in the process of rolling out test driven development for this repo. So for any new changes please make sure that you write tests covering the majority of your code.
+We are in the process of rolling out test driven development for this project. So for any new changes please make sure that you write tests covering the majority of your code.
 
 > TODO: Deal with slow and GPU tests
 
@@ -43,8 +45,18 @@ Before making a PR, please verify that you have done sufficient inline documenta
 > Question: Do we want a change log?
 
 ### Make a pull request
-> Make PR from forked repo, description
+Once you have made your changes, push the branch to your own forked repository. Using the following commands:
+
+```
+git add .
+git commit -m "You commit message"
+git push origin <your feature branch name>
+```
+
+With this branch pushed to your forked repository, go to the main qcardia 
+repository github page and open a pull requeest from your branch.
+
 > Question: Do we want some kind of checklist 
 
 ## Contributing topics
-Areas where we especially would like contributions. For Zea that is for example the adding of example notebooks. 
+> Areas where we especially would like contributions. For Zea that is for example the adding of example notebooks. 
