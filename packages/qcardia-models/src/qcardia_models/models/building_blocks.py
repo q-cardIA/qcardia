@@ -9,7 +9,7 @@ Typical usage example::
 """
 
 import torch
-from torch import Tensor, nn
+from torch import nn
 
 
 class Block(nn.Module):
@@ -52,8 +52,8 @@ class Block(nn.Module):
         self.bn2 = nn.BatchNorm2d(output_channels)
         self.lrelu = nn.LeakyReLU(0.01)
 
-    def forward(self, x: Tensor) -> Tensor:
-        """Perform the forward pass of the block.
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Performs the forward pass of the block.
 
         Args:
             x: The input features, shape (N, input_channels, H, W).
@@ -97,8 +97,8 @@ class Encoder(nn.Module):
         ]
         self.enc_blocks = nn.ModuleList(blocks)
 
-    def forward(self, x: Tensor) -> list[Tensor]:
-        """Perform the forward pass for all blocks in the encoder.
+    def forward(self, x: torch.Tensor) -> list[torch.Tensor]:
+        """Performs the forward pass for all blocks in the encoder.
 
         Args:
             x: The input images, shape (N, input_channels, H, W).
@@ -182,8 +182,10 @@ class Decoder(nn.Module):
         )
         self.output_threshold_idx = self.nr_blocks - nr_output_convs
 
-    def forward(self, x: Tensor, encoder_features: list[Tensor]) -> list[Tensor]:
-        """Perform the forward pass for all blocks in the decoder.
+    def forward(
+        self, x: torch.Tensor, encoder_features: list[torch.Tensor]
+    ) -> list[torch.Tensor]:
+        """Performs the forward pass for all blocks in the decoder.
 
         Args:
             x: The lowest-resolution encoder features, shape (N, channels[0], h, w).
@@ -246,8 +248,8 @@ class MultiLayerPerceptron(nn.Module):
 
         self.mlp = nn.Sequential(*layers)
 
-    def forward(self, x: Tensor) -> Tensor:
-        """Perform the forward pass of the MLP.
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Performs the forward pass of the MLP.
 
         Args:
             x: The input feature vectors, shape (N, input_feature_size).
