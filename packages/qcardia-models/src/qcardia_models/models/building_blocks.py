@@ -8,6 +8,8 @@ Typical usage example::
   outputs = decoder(features[0], features[1:])  # logits, highest resolution first
 """
 
+from collections.abc import Sequence
+
 import torch
 from torch import nn
 
@@ -83,7 +85,7 @@ class Encoder(nn.Module):
         enc_blocks: The list module of the encoder blocks.
     """
 
-    def __init__(self, input_channels: int, channels: list[int]) -> None:
+    def __init__(self, input_channels: int, channels: Sequence[int]) -> None:
         """Initializes the encoder.
 
         Args:
@@ -133,7 +135,7 @@ class Decoder(nn.Module):
 
     def __init__(
         self,
-        channels: list[int],
+        channels: Sequence[int],
         num_classes: int,
         nr_output_scales: int = 1,
     ) -> None:
@@ -183,7 +185,7 @@ class Decoder(nn.Module):
         self.output_threshold_idx = self.nr_blocks - nr_output_convs
 
     def forward(
-        self, x: torch.Tensor, encoder_features: list[torch.Tensor]
+        self, x: torch.Tensor, encoder_features: Sequence[torch.Tensor]
     ) -> list[torch.Tensor]:
         """Performs the forward pass for all blocks in the decoder.
 
@@ -226,7 +228,7 @@ class MultiLayerPerceptron(nn.Module):
     def __init__(
         self,
         input_feature_size: int,
-        output_feature_size_list: list[int],
+        output_feature_size_list: Sequence[int],
         relu_slope: float = 0.0,
     ) -> None:
         """Initializes the MLP.

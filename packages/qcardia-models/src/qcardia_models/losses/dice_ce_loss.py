@@ -15,6 +15,8 @@ Typical usage example for 2D data::
   loss.backward()
 """
 
+from collections.abc import Sequence
+
 import torch
 from torch import nn
 
@@ -36,7 +38,7 @@ class DiceLoss(nn.Module):
 
     def __init__(
         self,
-        class_weights: list[float],
+        class_weights: Sequence[float],
         *,
         logits_to_probabilities: bool = True,
         smooth: float = 1e-5,
@@ -44,7 +46,7 @@ class DiceLoss(nn.Module):
         """Initializes the Dice loss with normalized class weights.
 
         Args:
-            class_weights: A list of weights for each class in the segmentation. The
+            class_weights: A sequence of weights for each class in the segmentation. The
                 weights are normalized to sum to 1.
             logits_to_probabilities: A flag indicating whether to convert the output
                 logits to probabilities, with a sigmoid for one class and a softmax
@@ -106,7 +108,7 @@ class DiceCELoss(nn.Module):
         self,
         cross_entropy_loss_weight: float,
         dice_loss_weight: float,
-        dice_classes_weights: list[float],
+        dice_classes_weights: Sequence[float],
         dice_smooth: float = 1e-5,
     ) -> None:
         """Initializes the combined Dice and cross-entropy loss.

@@ -12,6 +12,8 @@ Typical usage example::
           break
 """
 
+from collections.abc import Sequence
+
 import numpy as np
 import torch
 from torch import nn
@@ -93,7 +95,7 @@ class MultiScaleLoss(nn.Module):
         self.loss_function = loss_function
 
     def forward(
-        self, outputs: list[torch.Tensor], labels: torch.Tensor
+        self, outputs: Sequence[torch.Tensor], labels: torch.Tensor
     ) -> torch.Tensor:
         """Calculates the weighted sum of the losses at all scales.
 
