@@ -72,8 +72,8 @@ class UNet2d(nn.Module):
         decoder_outputs = self.decoder(encoder_features[0], encoder_features[1:])
         return decoder_outputs
 
-    def set_encoder_requires_grad(self, requires_grad: bool) -> None:
-        """Set requires_grad of all encoder parameters.
+    def set_encoder_requires_grad(self, requires_grad: bool) -> None:  # noqa: FBT001
+        """Sets requires_grad of all encoder parameters.
 
         Use it to freeze or unfreeze the encoder during training.
 

@@ -39,6 +39,7 @@ class NTXentLoss(nn.Module):
         self,
         temperature: float = 0.07,
         threshold: float | None = 0.1,
+        *,
         cyclic_relative_labels: bool = False,
     ):
         """Initialize the NT-Xent loss.
