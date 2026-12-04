@@ -38,7 +38,7 @@ class DiceMetric(nn.Module):
         """Calculates the Dice coefficient of each included class.
 
         Args:
-            outputs: The predicted logits or probabilities, shape (N, C, *spatial).
+            outputs: The predicted logits or probabilities, shape ``(N, C, *spatial)``.
             targets: The one-hot ground truth masks, same shape as outputs.
 
         Returns:

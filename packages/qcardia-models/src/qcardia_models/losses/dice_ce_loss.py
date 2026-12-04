@@ -62,7 +62,7 @@ class DiceLoss(nn.Module):
         """Calculates the Dice loss for the given predicted and ground truth masks.
 
         Args:
-            outputs: The predicted masks, shape (N, C, *spatial). Logits if
+            outputs: The predicted masks, shape ``(N, C, *spatial)``. Logits if
                 logits_to_probabilities is True, else probabilities.
             targets: The one-hot ground truth masks, same shape as outputs.
 
@@ -133,7 +133,7 @@ class DiceCELoss(nn.Module):
         """Calculates the combined Dice and cross-entropy loss.
 
         Args:
-            outputs: The predicted logits, shape (N, C, *spatial).
+            outputs: The predicted logits, shape ``(N, C, *spatial)``.
             targets: The one-hot ground truth masks, same shape as outputs.
 
         Returns:

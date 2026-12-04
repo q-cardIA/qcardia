@@ -97,9 +97,9 @@ class MultiScaleLoss(nn.Module):
 
         Args:
             outputs: The predicted masks, highest resolution first, each of shape
-                (N, C, *spatial).
+                ``(N, C, *spatial)``.
             labels: The ground truth masks at the resolution of outputs[0], shape
-                (N, C, *spatial).
+                ``(N, C, *spatial)``.
 
         Returns:
             A tensor with the weighted sum of the losses, of the same shape as the
