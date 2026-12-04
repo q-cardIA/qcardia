@@ -1,6 +1,13 @@
 import numpy as np
 
-from qcardia.analysis import bounding_box, ed_es, myocardial_coverage, segmented_slices, volume_curve
+from qcardia.analysis import (
+    bounding_box,
+    ed_es,
+    landmark_points,
+    myocardial_coverage,
+    segmented_slices,
+    volume_curve,
+)
 
 
 def _phantom():
@@ -48,3 +55,44 @@ def test_myocardial_coverage():
     assert full == 1.0
     assert 0.4 <= half <= 0.6
     assert empty == 0.0
+
+
+def _landmarks():
+    """2 slices on a 32x32 grid. Slice 0 holds a 2x2 class 1 blob and a single class 2 pixel, and
+    no class 3. Slice 1 holds a 3x3 class 1 blob and a stray class 1 pixel far from it."""
+    labels = np.zeros((2, 32, 32), np.uint8)
+    labels[0, 10:12, 10:12] = 1
+    labels[0, 20, 5] = 2
+    labels[1, 5:8, 5:8] = 1
+    labels[1, 25, 25] = 1
+
+    logits = np.zeros((2, 4, 32, 32), np.float32)
+    logits[:, 0] = 1.0
+    for class_index in (1, 2, 3):
+        logits[:, class_index][labels == class_index] = 5.0
+    return labels, logits
+
+
+def test_landmark_points_centre_and_absent_classes():
+    points = landmark_points(*_landmarks())
+    assert np.allclose(points[0][0], [10.5, 10.5])
+    assert np.allclose(points[0][1], [20.0, 5.0])
+    assert points[0][2] is None
+    assert points[1][1] is None
+
+
+def test_landmark_points_discard_stray_component():
+    """The 3x3 blob carries more probability than the single stray pixel, so it is the landmark."""
+    points = landmark_points(*_landmarks())
+    assert np.allclose(points[1][0], [6.0, 6.0])
+
+
+def test_landmark_points_weights_by_confidence():
+    """Within one component the mean leans towards the more confident pixels."""
+    labels = np.zeros((1, 16, 16), np.uint8)
+    labels[0, 8, 4:7] = 1
+    logits = np.zeros((1, 2, 16, 16), np.float32)
+    logits[0, 1, 8, 4:7] = [1.0, 2.0, 6.0]
+    (row, col) = landmark_points(labels, logits, classes=(1,))[0][0]
+    assert np.isclose(row, 8.0)
+    assert 5.0 < col < 6.0

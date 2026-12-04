@@ -18,7 +18,7 @@ and the packages share one issue tracker, one test suite, and one release proces
 | [`qcardia-data`](packages/qcardia-data) | Data pipelines. PyTorch and MONAI based dataloaders, augmentation, caching, and reformatting for supported public datasets. Used to train models. |
 | [`qcardia-models`](packages/qcardia-models) | Model pipelines. U-Net and encoder-MLP architectures, losses, and metrics. Used to train models. |
 | [`qcardia`](packages/qcardia) | Analysis and deployment. Sorts and disambiguates DICOM studies with CardiSort, builds series objects, and applies trained models. |
-| [`qcardia-app`](packages/qcardia-app) | Desktop viewer for cardiac MR studies: hanging protocols, cine, LGE, perfusion and flow, segmentation contours and results. Uses `qcardia`. |
+| [`qcardia-viewer`](packages/qcardia-viewer) | Desktop viewer for cardiac MR studies: hanging protocols, cine, LGE, perfusion and flow, segmentation contours and results. Uses `qcardia`. |
 
 ## How the packages fit together
 
@@ -30,7 +30,7 @@ qcardia-models ┘                                        │
                                                     qcardia
                                            (sorting, inference, analysis)
                                                         ↓
-                                                  qcardia-app
+                                                 qcardia-viewer
                                               (viewing, interaction)
 ```
 
@@ -44,7 +44,7 @@ user-interface dependency.
 
 ## Requirements
 
-- Python 3.10 or later. Tested most thoroughly on 3.11.9.
+- Python 3.11 or later. Tested most thoroughly on 3.11.9.
 - PyTorch 2.3.1 is the tested version. Install it first and confirm GPU availability.
   See the PyTorch [previous versions guide](https://pytorch.org/get-started/previous-versions/#v231).
 
@@ -103,7 +103,7 @@ Each package has its own README with installation and usage detail:
 - [`qcardia-data` README](packages/qcardia-data/README.md) — data setup, supported datasets, configuration
 - [`qcardia-models` README](packages/qcardia-models/README.md) — model configuration and training
 - [`qcardia` README](packages/qcardia/README.md) — sorting and inference
-- [`qcardia-app` README](packages/qcardia-app/README.md) — the viewer: running it, data, model weights and plugins
+- [`qcardia-viewer` README](packages/qcardia-viewer/README.md) — the viewer: running it, data, model weights and plugins
 
 Worked examples are in `packages/qcardia-data/demo/` and `packages/qcardia-models/demo/`.
 
@@ -145,5 +145,7 @@ If you use the CardiSort sorting model, please also cite:
 - [cardisort](https://github.com/q-cardIA/cardisort) — the original CardiSort model and paper
 
 ## License
+
+Copyright 2023-2026 Cian Scannell and the q-cardIA contributors.
 
 Apache License 2.0. See [LICENSE](LICENSE).
