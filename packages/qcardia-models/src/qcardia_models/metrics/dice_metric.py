@@ -8,6 +8,8 @@ Typical usage example for 2D data::
   dice_scores = dice_metric(outputs, labels)  # one value per included class
 """
 
+from collections.abc import Sequence
+
 import torch
 from torch import nn
 
@@ -22,10 +24,10 @@ class DiceMetric(nn.Module):
     over the batch.
 
     Attributes:
-        included_class_idxs: A list of integer indices of the classes to include.
+        included_class_idxs: A sequence of integer indices of the classes to include.
     """
 
-    def __init__(self, included_class_idxs: list[int]) -> None:
+    def __init__(self, included_class_idxs: Sequence[int]) -> None:
         """Initializes the Dice metric.
 
         Args:
