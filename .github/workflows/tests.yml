@@ -20,11 +20,16 @@ jobs:
     runs-on: ubuntu-latest
     env:
       QT_QPA_PLATFORM: offscreen  # the Qt tests run without a display
-      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}  # empty when Codecov is not set up
+      # Only whether the secret exists: the token itself goes to the upload step alone, so the
+      # install and test steps, which run the PR's code, cannot read it.
+      HAS_CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2  # the PR's merge commit and its parent, to list the files the PR changes
+          # Do not leave the job's token in .git/config, where the PR's code could read it. The
+          # workflow never pushes; the comment step gets its token passed directly.
+          persist-credentials: false
 
       - name: Install the system libraries Qt needs
         run: |
@@ -41,6 +46,7 @@ jobs:
         run: uv sync --locked --all-packages
 
       - name: Run the tests that are not slow and do not need a GPU
+        id: pytest
         run: >
           uv run pytest -m "not slow and not gpu"
           --cov --cov-report=term-missing --cov-report=xml --cov-report=html
@@ -48,10 +54,10 @@ jobs:
       # Runs only when the repository has a CODECOV_TOKEN secret (never for PRs from forks).
       - name: Upload coverage to Codecov
         id: codecov
-        if: ${{ !cancelled() && env.CODECOV_TOKEN != '' && hashFiles('coverage.xml') != '' }}
+        if: ${{ !cancelled() && env.HAS_CODECOV_TOKEN == 'true' && hashFiles('coverage.xml') != '' }}
         uses: codecov/codecov-action@v7
         with:
-          token: ${{ env.CODECOV_TOKEN }}
+          token: ${{ secrets.CODECOV_TOKEN }}
           files: coverage.xml
           fail_ci_if_error: false  # a Codecov outage should not block merging
 
@@ -61,6 +67,11 @@ jobs:
         if: ${{ !cancelled() && hashFiles('.coverage') != '' }}
         env:
           IS_PR: ${{ github.event_name == 'pull_request' }}
+          # The commit and test result the report belongs to, so a reader can tell whether the
+          # comment is current and whether its numbers come from a passing run.
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          TEST_OUTCOME: ${{ steps.pytest.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           CODECOV_URL: >-
             ${{ github.event_name == 'pull_request' && steps.codecov.outcome == 'success'
             && format('https://app.codecov.io/gh/{0}/pull/{1}', github.repository, github.event.pull_request.number)
@@ -68,6 +79,9 @@ jobs:
         run: |
           {
             echo "## Test coverage"
+            echo
+            if [ "$TEST_OUTCOME" = success ]; then result="tests passed"; else result="**tests failed**"; fi
+            echo "Commit \`${COMMIT::7}\`, ${result} ([run]($RUN_URL))."
             echo
             echo "**Total: $(uv run coverage report --format=total)%**. Tests marked \`slow\` or \`gpu\` are not run here."
             echo
