@@ -1,6 +1,4 @@
-"""This module contains utility functions for the baseline-unet package.
-
-"""
+"""This module contains utility functions for the baseline-unet package."""
 
 import random
 
