@@ -10,11 +10,28 @@ qcardia-data = { workspace = true }
 qcardia-models = { workspace = true }
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6", "ty>=0.0.1a1"]
+dev = ["pytest>=8", "pytest-cov>=7.1.0", "ruff>=0.6", "ty>=0.0.1a1"]
 
 [tool.pytest.ini_options]
 # Only the tests folders: qcardia_data/setup/test_splits.py holds data-split helpers, not tests.
 testpaths = ["packages/*/tests"]
+# --strict-markers makes a mistyped marker (e.g. @pytest.mark.gpuu) an error, so a test cannot
+# slip past the CI filter by accident.
+addopts = "--strict-markers"
+markers = [
+    "slow: takes long to run; not run in CI",
+    "gpu: needs a CUDA GPU; not run in CI, and skipped when no GPU is available",
+]
+
+[tool.coverage.run]
+# Folders, not package names: then files no test imports still count, as 0%.
+source = ["packages/*/src"]
+branch = true
+
+[tool.coverage.report]
+# Keeps the tables short; for the missing line numbers use --cov-report=term-missing.
+show_missing = false
+skip_empty = true
 
 # One ruff and one ty configuration for every package. The workspace root is not a
 # package and has no requires-python, so the Python version is set here as well as in

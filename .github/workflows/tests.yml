@@ -1,0 +1,129 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# A new push to a PR cancels the run still going for the previous push.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write  # for the coverage comment on the PR
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen  # the Qt tests run without a display
+      # Only whether the secret exists: the token itself goes to the upload step alone, so the
+      # install and test steps, which run the PR's code, cannot read it.
+      HAS_CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2  # the PR's merge commit and its parent, to list the files the PR changes
+          # Do not leave the job's token in .git/config, where the PR's code could read it. The
+          # workflow never pushes; the comment step gets its token passed directly.
+          persist-credentials: false
+
+      - name: Install the system libraries Qt needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+
+      - uses: astral-sh/setup-uv@v10.4.2  # setup-uv publishes no major-version tags
+        with:
+          python-version: "3.11"
+          enable-cache: true
+
+      - name: Install the packages
+        run: uv sync --locked --all-packages
+
+      - name: Run the tests that are not slow and do not need a GPU
+        id: pytest
+        run: >
+          uv run pytest -m "not slow and not gpu"
+          --cov --cov-report=term-missing --cov-report=xml --cov-report=html
+
+      # Runs only when the repository has a CODECOV_TOKEN secret (never for PRs from forks).
+      - name: Upload coverage to Codecov
+        id: codecov
+        if: ${{ !cancelled() && env.HAS_CODECOV_TOKEN == 'true' && hashFiles('coverage.xml') != '' }}
+        uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: coverage.xml
+          fail_ci_if_error: false  # a Codecov outage should not block merging
+
+      # coverage.md is the PR comment: the total and the source files this PR changes. The job
+      # summary also gets the table for every file.
+      - name: Write the coverage report
+        if: ${{ !cancelled() && hashFiles('.coverage') != '' }}
+        env:
+          IS_PR: ${{ github.event_name == 'pull_request' }}
+          # The commit and test result the report belongs to, so a reader can tell whether the
+          # comment is current and whether its numbers come from a passing run.
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          TEST_OUTCOME: ${{ steps.pytest.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CODECOV_URL: >-
+            ${{ github.event_name == 'pull_request' && steps.codecov.outcome == 'success'
+            && format('https://app.codecov.io/gh/{0}/pull/{1}', github.repository, github.event.pull_request.number)
+            || '' }}
+        run: |
+          {
+            echo "## Test coverage"
+            echo
+            if [ "$TEST_OUTCOME" = success ]; then result="tests passed"; else result="**tests failed**"; fi
+            echo "Commit \`${COMMIT::7}\`, ${result} ([run]($RUN_URL))."
+            echo
+            echo "**Total: $(uv run coverage report --format=total)%**. Tests marked \`slow\` or \`gpu\` are not run here."
+            echo
+            if [ "$IS_PR" = true ]; then
+              # HEAD is the merge of the PR into main; HEAD^1 is main.
+              changed=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD -- ':(glob)packages/*/src/**/*.py' | paste -sd, -)
+              echo "### Source files changed in this PR"
+              echo
+              if [ -z "$changed" ]; then
+                echo "This PR changes no source files."
+              else
+                uv run coverage report --format=markdown --include="$changed" \
+                  || echo "No coverage data for the changed files."
+              fi
+              echo
+            fi
+            if [ -n "$CODECOV_URL" ]; then
+              echo "[Full report on Codecov]($CODECOV_URL)"
+            fi
+          } > coverage.md
+          {
+            cat coverage.md
+            echo
+            echo "### All files"
+            echo
+            uv run coverage report --format=markdown
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the HTML coverage report
+        if: ${{ !cancelled() && hashFiles('htmlcov/index.html') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-html
+          path: htmlcov/
+
+      # A PR from a fork gets a read-only token and cannot comment; its report is in the job summary.
+      - name: Comment the coverage report on the PR
+        if: >
+          !cancelled() && github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository
+          && hashFiles('coverage.md') != ''
+        uses: marocchino/sticky-pull-request-comment@v3
+        with:
+          header: coverage
+          path: coverage.md
