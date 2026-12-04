@@ -20,8 +20,11 @@ jobs:
     runs-on: ubuntu-latest
     env:
       QT_QPA_PLATFORM: offscreen  # the Qt tests run without a display
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}  # empty when Codecov is not set up
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2  # the PR's merge commit and its parent, to list the files the PR changes
 
       - name: Install the system libraries Qt needs
         run: |
@@ -40,19 +43,58 @@ jobs:
       - name: Run the tests that are not slow and do not need a GPU
         run: >
           uv run pytest -m "not slow and not gpu"
-          --cov --cov-report=term --cov-report=xml --cov-report=html
+          --cov --cov-report=term-missing --cov-report=xml --cov-report=html
 
+      # Runs only when the repository has a CODECOV_TOKEN secret (never for PRs from forks).
+      - name: Upload coverage to Codecov
+        id: codecov
+        if: ${{ !cancelled() && env.CODECOV_TOKEN != '' && hashFiles('coverage.xml') != '' }}
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ env.CODECOV_TOKEN }}
+          files: coverage.xml
+          fail_ci_if_error: false  # a Codecov outage should not block merging
+
+      # coverage.md is the PR comment: the total and the source files this PR changes. The job
+      # summary also gets the table for every file.
       - name: Write the coverage report
         if: ${{ !cancelled() && hashFiles('.coverage') != '' }}
+        env:
+          IS_PR: ${{ github.event_name == 'pull_request' }}
+          CODECOV_URL: >-
+            ${{ github.event_name == 'pull_request' && steps.codecov.outcome == 'success'
+            && format('https://app.codecov.io/gh/{0}/pull/{1}', github.repository, github.event.pull_request.number)
+            || '' }}
         run: |
           {
             echo "## Test coverage"
             echo
-            echo "Tests marked \`slow\` or \`gpu\` are not run here."
+            echo "**Total: $(uv run coverage report --format=total)%**. Tests marked \`slow\` or \`gpu\` are not run here."
+            echo
+            if [ "$IS_PR" = true ]; then
+              # HEAD is the merge of the PR into main; HEAD^1 is main.
+              changed=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD -- ':(glob)packages/*/src/**/*.py' | paste -sd, -)
+              echo "### Source files changed in this PR"
+              echo
+              if [ -z "$changed" ]; then
+                echo "This PR changes no source files."
+              else
+                uv run coverage report --format=markdown --include="$changed" \
+                  || echo "No coverage data for the changed files."
+              fi
+              echo
+            fi
+            if [ -n "$CODECOV_URL" ]; then
+              echo "[Full report on Codecov]($CODECOV_URL)"
+            fi
+          } > coverage.md
+          {
+            cat coverage.md
+            echo
+            echo "### All files"
             echo
             uv run coverage report --format=markdown
-          } > coverage.md
-          cat coverage.md >> "$GITHUB_STEP_SUMMARY"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the HTML coverage report
         if: ${{ !cancelled() && hashFiles('htmlcov/index.html') != '' }}

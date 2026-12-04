@@ -37,5 +37,6 @@ source = ["packages/*/src"]
 branch = true
 
 [tool.coverage.report]
-show_missing = true
+# Keeps the tables short; for the missing line numbers use --cov-report=term-missing.
+show_missing = false
 skip_empty = true
