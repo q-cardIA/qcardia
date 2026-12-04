@@ -1,0 +1,8 @@
+# Codecov settings. Only used once Codecov is set up for this repository (see the
+# CODECOV_TOKEN secret in .github/workflows/tests.yml).
+coverage:
+  status:
+    project:
+      default:
+        target: auto   # compare with the commit on main that the PR is based on
+        threshold: 1%  # fail the codecov/project check when total coverage drops more than 1 point
