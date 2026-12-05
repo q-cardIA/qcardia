@@ -23,6 +23,10 @@ testpaths = ["packages/*/tests"]
 target-version = "py311"
 line-length = 88
 indent-width = 4
+
+# Each package's src folder, so that imports between packages sort as first-party.
+src = ["packages/*/src"]
+
 # The six that ruff's own defaults do not already cover.
 extend-exclude = [
     ".ipynb_checkpoints",

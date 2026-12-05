@@ -1,4 +1,4 @@
-"""A module containing a 2D U-Net encoder + multilayer perceptron implementation for 
+"""A module containing a 2D U-Net encoder + multilayer perceptron implementation for
     U-Net pretraining.
 
 Classes:
@@ -7,7 +7,7 @@ Classes:
 """
 
 import torch
-import torch.nn as nn
+from torch import nn
 
 from qcardia_models.models.building_blocks import Encoder, MultiLayerPerceptron
 

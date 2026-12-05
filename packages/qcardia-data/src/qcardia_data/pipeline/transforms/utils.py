@@ -145,7 +145,8 @@ class BuildLabelMetaDatad(MapTransform):
 
 class LoadCachedDatad(MapTransform):
     """Load data cached by a DatasetCacher from the file and convert it into a data
-    dictionary."""
+    dictionary.
+    """
 
     def __init__(
         self,
