@@ -6,9 +6,10 @@ Deep learning tools for quantitative cardiac MR image analysis, developed by the
 This repository holds the `qcardia` package family. Each package installs on its own,
 and the packages share one issue tracker, one test suite, and one release process.
 
-<!-- TODO: add badges once CI, docs and PyPI are live
+[![Docs](https://readthedocs.org/projects/qcardia/badge/?version=latest)](https://qcardia.readthedocs.io/en/latest/)
+
+<!-- TODO: add badges once CI and PyPI are live
 [![CI](https://github.com/q-cardIA/qcardia/actions/workflows/ci.yml/badge.svg)](...)
-[![Docs](https://readthedocs.org/projects/qcardia/badge/)](...)
 -->
 
 ## Packages
@@ -98,6 +99,10 @@ available, contact the maintainers for access.
 
 ## Documentation
 
+The API reference is hosted at
+[qcardia.readthedocs.io](https://qcardia.readthedocs.io), generated from the
+docstrings in all four packages.
+
 Each package has its own README with installation and usage detail:
 
 - [`qcardia-data` README](packages/qcardia-data/README.md) — data setup, supported datasets, configuration
@@ -106,8 +111,6 @@ Each package has its own README with installation and usage detail:
 - [`qcardia-viewer` README](packages/qcardia-viewer/README.md) — the viewer: running it, data, model weights and plugins
 
 Worked examples are in `packages/qcardia-data/demo/` and `packages/qcardia-models/demo/`.
-
-<!-- TODO: link the hosted documentation site once ReadTheDocs is configured. -->
 
 ## Development
 
