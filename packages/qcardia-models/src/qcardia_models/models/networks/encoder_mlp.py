@@ -14,6 +14,8 @@ Typical usage example::
   loss = NTXentLoss()(features, labels)
 """
 
+from collections.abc import Sequence
+
 import torch
 from torch import nn
 
@@ -35,8 +37,8 @@ class EncoderMLP2d(nn.Module):
     def __init__(
         self,
         nr_input_channels: int,
-        encoder_channels_list: list[int],
-        mlp_channels_list: list[int],
+        encoder_channels_list: Sequence[int],
+        mlp_channels_list: Sequence[int],
         mlp_relu_slope: float = 0.0,
     ) -> None:
         """Initializes the encoder and the MLP.

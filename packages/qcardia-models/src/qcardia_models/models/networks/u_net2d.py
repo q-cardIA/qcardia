@@ -18,6 +18,8 @@ Typical usage example::
   model.set_encoder_requires_grad(False)  # freeze the encoder for finetuning
 """
 
+from collections.abc import Sequence
+
 import torch
 from torch import nn
 
@@ -35,7 +37,7 @@ class UNet2d(nn.Module):
     def __init__(
         self,
         nr_input_channels: int,
-        channels_list: list[int],
+        channels_list: Sequence[int],
         nr_output_classes: int,
         nr_output_scales: int = 1,
     ) -> None:
@@ -72,7 +74,7 @@ class UNet2d(nn.Module):
         decoder_outputs = self.decoder(encoder_features[0], encoder_features[1:])
         return decoder_outputs
 
-    def set_encoder_requires_grad(self, requires_grad: bool) -> None:
+    def set_encoder_requires_grad(self, requires_grad: bool) -> None:  # noqa: FBT001
         """Sets requires_grad of all encoder parameters.
 
         Use it to freeze or unfreeze the encoder during training.

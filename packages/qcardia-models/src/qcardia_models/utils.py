@@ -17,7 +17,8 @@ def seed_everything(seed: int) -> None:
         seed: The random seed to use.
     """
     random.seed(seed)
-    np.random.seed(seed)
+    # Seed the legacy global NumPy RNG, because other code and libraries (may) use it.
+    np.random.seed(seed)  # noqa: NPY002
     torch.manual_seed(seed)
     torch.cuda.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)

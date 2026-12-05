@@ -37,8 +37,9 @@ class NTXentLoss(nn.Module):
         self,
         temperature: float = 0.07,
         threshold: float | None = 0.1,
+        *,
         cyclic_relative_labels: bool = False,
-    ):
+    ) -> None:
         """Initializes the NT-Xent loss.
 
         Args:
@@ -56,7 +57,9 @@ class NTXentLoss(nn.Module):
         self.cyclic_relative_labels = cyclic_relative_labels
         self.cosine_similarity = nn.CosineSimilarity(dim=-1)
 
-    def forward(self, features: torch.Tensor, labels: torch.Tensor | None = None):
+    def forward(
+        self, features: torch.Tensor, labels: torch.Tensor | None = None
+    ) -> torch.Tensor:
         """Calculates the supervised or unsupervised NT-Xent loss.
 
         Without labels, the features 2k and 2k + 1 must come from two augmentations of
@@ -109,9 +112,10 @@ class NTXentLoss(nn.Module):
             )  # label deviation matrix for all feature pairs
 
             if self.cyclic_relative_labels:
-                # The labels are cyclic, so 0 and 1 are equal. For example, the
-                # deviation abs(0.95 - 0.02) = 0.93 becomes 1 - abs(0.95 - 0.02) = 0.07.
-                deviation = torch.abs((deviation > 0.5).float() - deviation)
+                # The labels are cyclic, so 0.0 and 1.0 are equal. The deviation is the
+                # shorter distance around the cycle, e.g. making labels 0.02 and 0.95
+                # result in a deviation of 0.07 instead of 0.93.
+                deviation = torch.minimum(deviation, 1.0 - deviation)
 
             # Only pairs with a label deviation below the threshold are positive pairs.
             positive_pair_mask = (
