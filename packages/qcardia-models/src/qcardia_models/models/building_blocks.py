@@ -1,11 +1,11 @@
-"""A module containing building blocks for networks.
+"""Building blocks for U-Net and encoder-MLP networks.
 
-Classes:
-- Block: A representation for the basic convolutional building block of the U-Net.
-- Encoder: A representation for the encoder part of the U-Net.
-- Decoder: A representation for the decoder part of the U-Net.
-- MultiLayerPerceptron: A representation for a multi-layer perceptron.
+Typical usage example::
 
+  encoder = Encoder(input_channels=1, channels=[32, 64, 128])
+  decoder = Decoder(channels=[128, 64, 32], num_classes=4)
+  features = encoder(images)[::-1]  # lowest resolution first
+  outputs = decoder(features[0], features[1:])  # logits, highest resolution first
 """
 
 import torch
@@ -13,30 +13,30 @@ from torch import Tensor, nn
 
 
 class Block(nn.Module):
-    """A representation for the basic convolutional building block of the U-Net.
+    """Basic convolutional building block of the U-Net.
 
-    Args:
-    - input_channels (int): The number of input channels to the block.
-    - output_channels (int): The number of output channels of the block.
-    - initial_stride (int): The stride of the first convolutional layer. Defaults to 1.
+    The block has two 3x3 convolutions, each followed by batch normalization and a Leaky
+    ReLU activation with a negative slope of 0.01.
 
     Attributes:
-    - conv1 (nn.Conv2d): The first convolutional layer.
-    - bn1 (nn.BatchNorm2d): The batch normalization layer after the first convolutional
-        layer.
-    - conv2 (nn.Conv2d): The second convolutional layer.
-    - bn2 (nn.BatchNorm2d): The batch normalization layer after the second convolutional
-        layer.
-    - lrelu (nn.LeakyReLU): The LeakyReLU activation function.
-
-    Methods:
-    - forward(x): Performs the forward pass of the block.
-
+        conv1: The first convolutional layer module.
+        bn1: The batch normalization module after the first convolutional layer.
+        conv2: The second convolutional layer module.
+        bn2: The batch normalization module after the second convolutional layer.
+        lrelu: The Leaky ReLU activation module.
     """
 
     def __init__(
         self, input_channels: int, output_channels: int, initial_stride: int = 1
     ) -> None:
+        """Initializes the block.
+
+        Args:
+            input_channels: The number of input channels of the block.
+            output_channels: The number of output channels of the block.
+            initial_stride: The stride of the first convolutional layer. A stride of 2
+                halves the resolution. Defaults to 1.
+        """
         super().__init__()
         self.conv1 = nn.Conv2d(
             input_channels,
@@ -56,14 +56,12 @@ class Block(nn.Module):
         """Performs the forward pass of the block.
 
         Args:
-            x (Tensor): The input to the block.
+            x: The input features, shape (N, input_channels, H, W).
 
         Returns:
-            Tensor: The output of the forward pass.
-
+            The output features, shape (N, output_channels, H / s, W / s), with s the
+            initial_stride.
         """
-        # a block consists of two convolutional layers
-        # with Leaky ReLU activations and batch normalization
         x = self.conv1(x)
         x = self.bn1(x)
         x = self.lrelu(x)
@@ -76,19 +74,23 @@ class Block(nn.Module):
 
 
 class Encoder(nn.Module):
-    """A representation for the encoder part of the U-Net.
+    """Encoder of the U-Net.
 
-    Args:
-    - input_channels (int): The number of input channels of the original image.
-    - channels (list[int]): A list holding the number of output channels of each
-        block in the encoder.
+    The encoder is a series of blocks, where each block after the first halves the
+    resolution with a stride-2 convolution.
 
-    Methods:
-    - forward(x): Performs the forward pass for all blocks in the encoder.
-
+    Attributes:
+        enc_blocks: The list module of the encoder blocks.
     """
 
     def __init__(self, input_channels: int, channels: list[int]) -> None:
+        """Initializes the encoder.
+
+        Args:
+            input_channels: The number of channels of the input image.
+            channels: The number of output channels of each encoder block, from the
+                highest to the lowest resolution.
+        """
         super().__init__()
         blocks = [Block(input_channels, channels[0], 1)] + [
             Block(channels[i], channels[i + 1], 2) for i in range(len(channels) - 1)
@@ -99,13 +101,13 @@ class Encoder(nn.Module):
         """Performs the forward pass for all blocks in the encoder.
 
         Args:
-            x (Tensor): The input to the encoder.
+            x: The input images, shape (N, input_channels, H, W).
 
         Returns:
-            list[Tensor]: A list containing the outputs of each block in the encoder.
-
+            The output features of each encoder block, highest resolution first, where
+            item k has shape (N, channels[k], H / 2^k, W / 2^k).
         """
-        features = []  # a list to store features
+        features = []
         for block in self.enc_blocks:
             x = block(x)
             features.append(x)  # save features to concatenate to decoder blocks
@@ -113,17 +115,20 @@ class Encoder(nn.Module):
 
 
 class Decoder(nn.Module):
-    """A representation for the decoder part of the U-Net.
+    """Decoder of the U-Net.
 
-    Args:
-    - channels (list[int]): A list holding the number of input channels of each
-        block in the decoder.
-    - num_classes (int): The number of output classes of the segmentation.
-    - nr_output_scales (int): The number of output scales to use. Defaults to 1.
+    Each decoder step doubles the resolution with a transposed convolution, concatenates
+    the encoder features of the same resolution, and applies a block. A 1x1 convolution
+    gives the logits at each output resolution.
 
-    Methods:
-    - forward(x, encoder_features): Performs the forward pass for all blocks in the decoder.
-
+    Attributes:
+        nr_blocks: An integer number of resolution levels, equal to len(channels).
+        upconvs: The list module of the transposed convolutions.
+        dec_blocks: The list module of the decoder blocks.
+        output_convs: The list module of the 1x1 output convolutions, lowest resolution
+            first.
+        output_threshold_idx: An integer index of the first decoder step that gives an
+            output.
     """
 
     def __init__(
@@ -132,6 +137,18 @@ class Decoder(nn.Module):
         num_classes: int,
         nr_output_scales: int = 1,
     ) -> None:
+        """Initializes the decoder.
+
+        Args:
+            channels: The number of channels at each resolution level, from the lowest
+                to the highest resolution. This is the reversed channels list of the
+                encoder.
+            num_classes: The number of output classes of the segmentation.
+            nr_output_scales: The number of output resolutions, starting at the highest
+                resolution, at most len(channels). 0 gives all resolutions, and a
+                negative value -n gives all resolutions except the n lowest, with a
+                minimum of 1. Defaults to 1.
+        """
         super().__init__()
 
         self.nr_blocks = len(channels)
@@ -143,8 +160,9 @@ class Decoder(nn.Module):
                 for i in range(1, self.nr_blocks)
             ]
         )
-        # the initial filter size of the Block is doubled, due to the concatenation
-        # of the features (which creates twice as many).
+
+        # Each decoder block has twice as many input channels, because the upsampled
+        # features are concatenated with the encoder features of the same resolution.
         self.dec_blocks = nn.ModuleList(
             [Block(2 * channels[i], channels[i]) for i in range(1, self.nr_blocks)]
         )
@@ -168,46 +186,39 @@ class Decoder(nn.Module):
         """Performs the forward pass for all blocks in the decoder.
 
         Args:
-            x (Tensor): The input to the decoder.
-            encoder_features (list[Tensor]): A list containing the encoder features
-                to be concatenated to the corresponding level of the decoder.
+            x: The lowest-resolution encoder features, shape (N, channels[0], h, w).
+            encoder_features: The other encoder features, lowest resolution first, where
+                item i has shape (N, channels[i + 1], h * 2^(i + 1), w * 2^(i + 1)).
 
         Returns:
-            list[Tensor]: A list containing the outputs of each block in the decoder.
-
+            The logits at each output resolution, highest resolution first, each with
+            num_classes channels.
         """
         outputs = []
         for i in range(self.nr_blocks - 1):
             if i >= self.output_threshold_idx:
                 outputs.append(self.output_convs[i - self.output_threshold_idx](x))
 
-            # transposed convolution
+            # Upsample with a transposed convolution.
             x = self.upconvs[i](x)
 
-            # concatenate features from the corresponding level of the encoder to x
+            # Concatenate the encoder features of the same resolution (skip connection).
             x = torch.cat([x, encoder_features[i]], dim=1)
             x = self.dec_blocks[i](x)
 
-        # final output
+        # Output at the highest resolution.
         outputs.append(self.output_convs[-1](x))
 
         return outputs[::-1]
 
 
 class MultiLayerPerceptron(nn.Module):
-    """A representation for a basic multilayer perceptron, a dense/fully connected feed
-        forward network with (Leaky)ReLU activations.
+    """Multilayer perceptron (MLP) of fully connected layers.
 
-    Args:
-        input_feature_size (int): Expected size of the input feature vector.
-        output_feature_size_list (list[int]): List of output feature sizes for each
-            layer, the final value is the output feature size of the MLP.
-        relu_slope (float, optional): negative slope of the Leaky ReLU activation.
-            Defaults to 0.0, which is equivalent to a classic ReLU activation.
+    A Leaky ReLU activation is applied between the layers, and not after the last layer.
 
-    Methods:
-    - forward(x): Performs the forward pass of the block.
-
+    Attributes:
+        mlp: The sequential module of the layers and activations.
     """
 
     def __init__(
@@ -216,6 +227,15 @@ class MultiLayerPerceptron(nn.Module):
         output_feature_size_list: list[int],
         relu_slope: float = 0.0,
     ) -> None:
+        """Initializes the MLP.
+
+        Args:
+            input_feature_size: The size of the input feature vector.
+            output_feature_size_list: The output size of each layer. The last value is
+                the output size of the MLP.
+            relu_slope: The negative slope of the Leaky ReLU activations. Defaults to
+                0.0, which is a standard ReLU.
+        """
         super().__init__()
         layers = [nn.Linear(input_feature_size, output_feature_size_list[0])]
         for i in range(1, len(output_feature_size_list)):
@@ -227,13 +247,12 @@ class MultiLayerPerceptron(nn.Module):
         self.mlp = nn.Sequential(*layers)
 
     def forward(self, x: Tensor) -> Tensor:
-        """Performs the forward pass of the block.
+        """Performs the forward pass of the MLP.
 
         Args:
-            x (Tensor): The input to the block.
+            x: The input feature vectors, shape (N, input_feature_size).
 
         Returns:
-            Tensor: The output of the forward pass.
-
+            The output feature vectors, shape (N, output_feature_size_list[-1]).
         """
         return self.mlp(x)

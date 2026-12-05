@@ -1,4 +1,4 @@
-"""This module contains utility functions for the baseline-unet package."""
+"""Utility functions for the qcardia-models package."""
 
 import random
 
@@ -7,20 +7,14 @@ import torch
 
 
 def seed_everything(seed: int) -> None:
-    """Sets the random seed for Python, NumPy, and PyTorch to ensure reproducibility. It also sets the `deterministic` flag for the
-    PyTorch backend to ensure that the results are reproducible across different runs.
+    """Sets the random seeds of Python, NumPy and PyTorch for reproducible results.
 
-    Example usage:
-        import utils
-
-    # Set the random seed to 42
-    utils.seed_everything(42)
+    Also makes cuDNN use deterministic algorithms and disables the cuDNN benchmark mode.
+    Other PyTorch operations can still be nondeterministic, because
+    torch.use_deterministic_algorithms is not enabled for ease of use.
 
     Args:
         seed: The random seed to use.
-
-    Returns:
-        None
     """
     random.seed(seed)
     np.random.seed(seed)
@@ -31,8 +25,9 @@ def seed_everything(seed: int) -> None:
     torch.backends.cudnn.benchmark = False
     torch.backends.cudnn.deterministic = True
 
-    # torch.use_deterministic_algorithms(True) # Disabled for ease of use.
-    # When uncommented, some trainings may give a RuntimeError with this fix: To enable
-    # deterministic behavior in this case, you must set an environment variable before
-    # running your PyTorch application:
-    # CUBLAS_WORKSPACE_CONFIG=:4096:8 or CUBLAS_WORKSPACE_CONFIG=:16:8
+    # torch.use_deterministic_algorithms(True) is not enabled for ease of use, because
+    # some operations then raise a RuntimeError. On CUDA, cuBLAS operations need the
+    # environment variable CUBLAS_WORKSPACE_CONFIG=:4096:8 or :16:8, set before
+    # PyTorch starts. Other operations have no deterministic implementation and raise
+    # anyway, for example the backward pass of nn.AdaptiveAvgPool2d in EncoderMLP2d.
+    # With warn_only=True, these operations give a warning instead of an error.
