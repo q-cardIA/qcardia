@@ -42,7 +42,7 @@ class NTXentLoss(nn.Module):
         *,
         cyclic_relative_labels: bool = False,
     ) -> None:
-        """Initializes the NT-Xent loss.
+        """Initialize the NT-Xent loss.
 
         Args:
             temperature: The temperature that scales the cosine similarities. Defaults
@@ -62,7 +62,7 @@ class NTXentLoss(nn.Module):
     def forward(
         self, features: torch.Tensor, labels: torch.Tensor | None = None
     ) -> torch.Tensor:
-        """Calculates the supervised or unsupervised NT-Xent loss.
+        """Calculate the supervised or unsupervised NT-Xent loss.
 
         Without labels, the features 2k and 2k + 1 must come from two augmentations of
         the same image, and these are the only positive pairs. With labels, all pairs of

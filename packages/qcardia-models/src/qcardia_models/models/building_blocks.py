@@ -55,7 +55,7 @@ class Block(nn.Module):
         self.lrelu = nn.LeakyReLU(0.01)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Performs the forward pass of the block.
+        """Perform the forward pass of the block.
 
         Args:
             x: The input features, shape (N, input_channels, H, W).
@@ -86,7 +86,7 @@ class Encoder(nn.Module):
     """
 
     def __init__(self, input_channels: int, channels: Sequence[int]) -> None:
-        """Initializes the encoder.
+        """Initialize the encoder.
 
         Args:
             input_channels: The number of channels of the input image.
@@ -100,7 +100,7 @@ class Encoder(nn.Module):
         self.enc_blocks = nn.ModuleList(blocks)
 
     def forward(self, x: torch.Tensor) -> list[torch.Tensor]:
-        """Performs the forward pass for all blocks in the encoder.
+        """Perform the forward pass for all blocks in the encoder.
 
         Args:
             x: The input images, shape (N, input_channels, H, W).
@@ -187,7 +187,7 @@ class Decoder(nn.Module):
     def forward(
         self, x: torch.Tensor, encoder_features: Sequence[torch.Tensor]
     ) -> list[torch.Tensor]:
-        """Performs the forward pass for all blocks in the decoder.
+        """Perform the forward pass for all blocks in the decoder.
 
         Args:
             x: The lowest-resolution encoder features, shape (N, channels[0], h, w).
@@ -251,7 +251,7 @@ class MultiLayerPerceptron(nn.Module):
         self.mlp = nn.Sequential(*layers)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Performs the forward pass of the MLP.
+        """Perform the forward pass of the MLP.
 
         Args:
             x: The input feature vectors, shape (N, input_feature_size).

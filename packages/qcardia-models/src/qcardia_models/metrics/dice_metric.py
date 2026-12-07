@@ -28,7 +28,7 @@ class DiceMetric(nn.Module):
     """
 
     def __init__(self, included_class_idxs: Sequence[int]) -> None:
-        """Initializes the Dice metric.
+        """Initialize the Dice metric.
 
         Args:
             included_class_idxs: The indices of the classes to include.
@@ -37,7 +37,7 @@ class DiceMetric(nn.Module):
         self.included_class_idxs = included_class_idxs
 
     def forward(self, outputs: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
-        """Calculates the Dice coefficient of each included class.
+        """Calculate the Dice coefficient of each included class.
 
         Args:
             outputs: The predicted logits or probabilities, shape ``(N, C, *spatial)``.

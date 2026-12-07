@@ -97,7 +97,7 @@ class MultiScaleLoss(nn.Module):
     def forward(
         self, outputs: Sequence[torch.Tensor], labels: torch.Tensor
     ) -> torch.Tensor:
-        """Calculates the weighted sum of the losses at all scales.
+        """Calculate the weighted sum of the losses at all scales.
 
         Args:
             outputs: The predicted masks, highest resolution first, each of shape

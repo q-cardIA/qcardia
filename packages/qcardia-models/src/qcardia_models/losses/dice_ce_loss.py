@@ -62,7 +62,7 @@ class DiceLoss(nn.Module):
         self.smooth = smooth
 
     def forward(self, outputs: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
-        """Calculates the Dice loss for the given predicted and ground truth masks.
+        """Calculate the Dice loss for the given predicted and ground truth masks.
 
         Args:
             outputs: The predicted masks, shape ``(N, C, *spatial)``. Logits if
@@ -133,7 +133,7 @@ class DiceCELoss(nn.Module):
         )
 
     def forward(self, outputs: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
-        """Calculates the combined Dice and cross-entropy loss.
+        """Calculate the combined Dice and cross-entropy loss.
 
         Args:
             outputs: The predicted logits, shape ``(N, C, *spatial)``.
