@@ -1,3 +1,6 @@
+import re
+from collections.abc import Iterable
+from pathlib import Path
 from warnings import warn
 
 import nibabel as nib
@@ -5,7 +8,23 @@ import numpy as np
 import pandas as pd
 import pydicom
 from monai.data.utils import affine_to_spacing
-from natsort import natsorted
+from natsort import natsort_keygen, natsorted
+from pydicom.uid import (
+    ExplicitVRBigEndian,
+    ExplicitVRLittleEndian,
+    ImplicitVRLittleEndian,
+)
+
+# Supported vendors and the DICOM Manufacturer values that belong to them, checked in
+# this order. For GE, only letters count as word characters, so "GE MEDICAL SYSTEMS",
+# "GE_MEDICAL_SYSTEMS", "GEMS" and "GEHC" match, but "Merge Healthcare" does not.
+_VENDOR_PATTERNS: dict[str, re.Pattern[str]] = {
+    "Siemens": re.compile(r"siemens", re.IGNORECASE),
+    "Philips": re.compile(r"philips", re.IGNORECASE),
+    "GE": re.compile(
+        r"(?<![a-z])ge(?:ms|hc)?(?![a-z])|general electric", re.IGNORECASE
+    ),
+}
 
 
 def set_nifti_zooms(nifti: nib.Nifti1Image) -> nib.Nifti1Image:
@@ -300,3 +319,229 @@ def get_affine_from_dicom(dicom_dict, index=0):
         ]
     )
     return affine
+
+
+def _is_dicom_file_candidate(file: Path) -> bool:
+    """Return True for a file that can be a DICOM image: not hidden, not a DICOMDIR.
+
+    A DICOMDIR file (index of a DICOM export) has no pixel data.
+    """
+    return (
+        file.is_file()
+        and not file.name.startswith(".")
+        and file.name.upper() != "DICOMDIR"
+    )
+
+
+def read_dicom_image(file: Path) -> pydicom.FileDataset | None:
+    """Read a DICOM file with pixel data, also without the standard DICOM header.
+
+    All files are read with force=True, so files without the 128 byte preamble and the
+    "DICM" prefix (common in older exports) can also be read. Their missing Transfer
+    Syntax UID is then set from the encoding that was used to read the file, as this is
+    needed to decode the pixel data.
+
+    Args:
+        file: The path of the file to read.
+
+    Returns:
+        The DICOM dataset, or None if the file cannot be read or has no pixel data
+        (e.g. non-DICOM files, structured reports or presentation states).
+    """
+    try:
+        dicom_ds = pydicom.dcmread(file, force=True)
+    except Exception as e:  # noqa: BLE001  # force=True reading can raise many errors
+        print(f"  Warning: could not read DICOM file '{file}': {e}")
+        return None
+    if "PixelData" not in dicom_ds:
+        return None
+
+    if "TransferSyntaxUID" not in dicom_ds.file_meta:
+        is_implicit_vr, is_little_endian = dicom_ds.original_encoding
+        if is_implicit_vr:
+            transfer_syntax = ImplicitVRLittleEndian
+        elif is_little_endian:
+            transfer_syntax = ExplicitVRLittleEndian
+        else:
+            transfer_syntax = ExplicitVRBigEndian
+        dicom_ds.file_meta.TransferSyntaxUID = transfer_syntax
+    return dicom_ds
+
+
+def dicom_vendor(manufacturer: str) -> str | None:
+    """Return the supported vendor of a DICOM Manufacturer value.
+
+    Args:
+        manufacturer: The DICOM Manufacturer value, e.g. "SIEMENS".
+
+    Returns:
+        "Siemens", "Philips" or "GE", or None if the value is empty or belongs to
+        another manufacturer.
+    """
+    for vendor, pattern in _VENDOR_PATTERNS.items():
+        if pattern.search(manufacturer):
+            return vendor
+    return None
+
+
+def group_dicom_by_series_uid(
+    dicom_datasets: Iterable[pydicom.FileDataset],
+) -> dict[str, list[pydicom.FileDataset]]:
+    """Group DICOM datasets per SeriesInstanceUID, ordered by InstanceNumber.
+
+    Used for Philips and GE files (see load_dicom_series): each scanner series is one
+    series. Datasets without a SeriesInstanceUID are grouped per file. The sort is
+    stable, so datasets with the same InstanceNumber keep their input order.
+
+    Args:
+        dicom_datasets: The DICOM datasets of one subject.
+
+    Returns:
+        The DICOM datasets of each series ID (the SeriesInstanceUID, else the file
+        path), with the series in the order of their first dataset.
+    """
+    series_to_dicom_datasets: dict[str, list[pydicom.FileDataset]] = {}
+    for dicom_ds in dicom_datasets:
+        series_key = str(
+            getattr(dicom_ds, "SeriesInstanceUID", "") or dicom_ds.filename
+        )
+        series_to_dicom_datasets.setdefault(series_key, []).append(dicom_ds)
+
+    def _order_key(dicom_ds: pydicom.FileDataset) -> int:
+        return int(getattr(dicom_ds, "InstanceNumber", 0) or 0)
+
+    return {
+        series_key: sorted(series_dicom_datasets, key=_order_key)
+        for series_key, series_dicom_datasets in series_to_dicom_datasets.items()
+    }
+
+
+def group_dicom_by_protocol_name(
+    dicom_datasets: Iterable[pydicom.FileDataset],
+) -> dict[str, list[pydicom.FileDataset]]:
+    """Group DICOM datasets per ProtocolName (or SeriesInstanceUID if missing).
+
+    Used for Siemens files (see load_dicom_series): all scanner series of one protocol
+    are merged into one series. The DICOM datasets of each series are ordered by
+    (SeriesTime, SeriesInstanceUID, InstanceNumber), as one protocol can contain more
+    than one acquisition. The SeriesInstanceUIDs are compared in natural order, so
+    "1.2.9" comes before "1.2.10". The sort is stable, so DICOM datasets with the same
+    sort key keep their input order.
+
+    Args:
+        dicom_datasets: The DICOM datasets of one subject.
+
+    Returns:
+        The DICOM datasets of each series ID (the ProtocolName, else the
+        SeriesInstanceUID, else the file path), with the series in the order of their
+        first dataset.
+    """
+    series_to_dicom_datasets: dict[str, list[pydicom.FileDataset]] = {}
+    for dicom_ds in dicom_datasets:
+        series_key = str(
+            getattr(dicom_ds, "ProtocolName", None)
+            or getattr(dicom_ds, "SeriesInstanceUID", None)
+            or dicom_ds.filename
+        )
+        series_to_dicom_datasets.setdefault(series_key, []).append(dicom_ds)
+
+    natural_key = natsort_keygen()
+
+    def _order_key(dicom_ds: pydicom.FileDataset) -> tuple[float, tuple, int]:
+        return (
+            float(getattr(dicom_ds, "SeriesTime", 0) or 0),
+            natural_key(str(getattr(dicom_ds, "SeriesInstanceUID", ""))),
+            int(getattr(dicom_ds, "InstanceNumber", 0) or 0),
+        )
+
+    return {
+        series_key: sorted(series_dicom_datasets, key=_order_key)
+        for series_key, series_dicom_datasets in series_to_dicom_datasets.items()
+    }
+
+
+def load_dicom_series(
+    folder: Path,
+) -> dict[str, list[pydicom.FileDataset]] | None:
+    """Load the DICOM files of one subject (including subfolders), grouped per series.
+
+    The files are read with read_dicom_image. All files of a subject are expected to
+    come from one manufacturer. The grouping depends on its vendor (see dicom_vendor),
+    from the first file that has a Manufacturer, as not every file has one:
+
+    - Siemens: per ProtocolName, which can merge more than one scanner series (see
+      group_dicom_by_protocol_name).
+    - Philips and GE: per SeriesInstanceUID, one scanner series per series (see
+      group_dicom_by_series_uid).
+
+    Args:
+        folder: The folder with the DICOM files of one subject.
+
+    Returns:
+        The DICOM datasets of each series, or None if the folder has no readable DICOM
+        files with pixel data.
+
+    Raises:
+        ValueError: If the manufacturer is not Siemens, Philips or GE.
+    """
+    # Natural order of the files: this sets the vendor (the first file with a
+    # Manufacturer), the order of the series (in the order of their first file), and
+    # the order of the files with the same sort key in a series.
+    files = natsorted(filter(_is_dicom_file_candidate, folder.rglob("*")))
+    dicom_datasets = [
+        dicom_ds for file in files if (dicom_ds := read_dicom_image(file))
+    ]
+    if not dicom_datasets:
+        return None
+
+    # Use the first DICOM dataset with a manufacturer, as not every file has one.
+    manufacturer = ""
+    for dicom_ds in dicom_datasets:
+        if getattr(dicom_ds, "Manufacturer", ""):
+            manufacturer = str(dicom_ds.Manufacturer)
+            break
+
+    vendor = dicom_vendor(manufacturer)
+    if vendor is None:
+        msg = (
+            f"DICOM manufacturer is not Siemens, Philips or GE, found: '{manufacturer}'"
+        )
+        raise ValueError(msg)
+    if vendor == "Siemens":
+        return group_dicom_by_protocol_name(dicom_datasets)
+
+    return group_dicom_by_series_uid(dicom_datasets)  # not Siemens => Philips or GE
+
+
+def remove_invalid_image_slices(
+    image_slices: Iterable[np.ndarray],
+    min_intensity: float,
+    max_intensity: float,
+    min_std: float,
+) -> list[np.ndarray]:
+    """Remove image slices with out of range intensity values or standard deviation.
+
+    A slice is invalid if a value is below min_intensity or above max_intensity, or if
+    the standard deviation of its values is below min_std.
+
+    Args:
+        image_slices: The image slices to check.
+        min_intensity: The lowest valid intensity value.
+        max_intensity: The highest valid intensity value.
+        min_std: The lowest valid standard deviation of the intensity values.
+
+    Returns:
+        The valid image slices, in their input order. The list is empty if no slice is
+        valid.
+    """
+    valid_image_slices: list[np.ndarray] = []
+    for image_slice in image_slices:
+        if np.min(image_slice) < min_intensity:
+            continue
+        if np.max(image_slice) > max_intensity:
+            continue
+        if np.std(image_slice) < min_std:
+            continue
+        valid_image_slices.append(image_slice)
+
+    return valid_image_slices
