@@ -46,7 +46,7 @@ def _save_dataset_csv(
             CSV_COLUMNS.
         csv_path: The path of the dataset .csv file.
     """
-    csv_df = pd.DataFrame(csv_rows, columns=CSV_COLUMNS)
+    csv_df = pd.DataFrame(csv_rows, columns=CSV_COLUMNS)  # ty: ignore[invalid-argument-type]
     if not csv_df.empty:
         # Cast to nullable Int64: old rows can miss NrSlices/OriginalNrValidSlices
         # (written as empty), and Int64 writes 3, not 3.0.

@@ -241,7 +241,7 @@ def reformat_cardisort(
 
     # Incremental reformat: only reformat the subjects that are not in the .csv file.
     done_ids = set(
-        pd.read_csv(reformatted_csv, usecols=["SubjectID"], dtype=str)["SubjectID"]
+        pd.read_csv(reformatted_csv, usecols=["SubjectID"], dtype=str)["SubjectID"]  # ty: ignore[no-matching-overload]
         .dropna()
         .str.strip()
     )
