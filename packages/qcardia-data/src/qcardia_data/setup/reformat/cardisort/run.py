@@ -6,7 +6,7 @@ Typical usage example::
   _reformat_cardisort(
       [original_data_path / "v1_data", original_data_path / "vida_numpy_output"],
       data_path / "reformatted_data",
-      original_data_path / "2021-10-25OptimisedSerDescMatchingMRIUpdated.csv",
+      original_data_path / "2026-12-07OptimisedSerDescMatchingMRI.csv",
       max_scan_nr_gap=4,
   )
 """

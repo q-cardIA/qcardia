@@ -218,10 +218,9 @@ def reformat_cardisort(
         )
         return
 
-    # Check before reformat_check, which can remove the existing reformatted data.
-    mapping_csv_path = (
-        original_data_path / "2021-10-25OptimisedSerDescMatchingMRIUpdated.csv"
-    )
+    # Check csv before reformat_check, to prevent premature removal of the existing
+    # reformatted data.
+    mapping_csv_path = original_data_path / "2026-12-07OptimisedSerDescMatchingMRI.csv"
     if not mapping_csv_path.exists():
         msg = f"Cardisort series-label mapping file not found at '{mapping_csv_path}'"
         raise FileNotFoundError(msg)
