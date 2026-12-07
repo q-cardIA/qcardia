@@ -171,7 +171,7 @@ def load_dicom_data(folder):
     slice_orientation = []
     temporal_positions = []
     for file in files:
-        the_ds = pydicom.read_file(file)
+        the_ds = pydicom.dcmread(file)
 
         assert "SeriesInstanceUID" in the_ds, (
             f"Invalid Dicom file: SeriesInstanceUID not found in {file}"
