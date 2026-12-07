@@ -7,7 +7,7 @@ import torch
 
 
 def seed_everything(seed: int) -> None:
-    """Sets the random seeds of Python, NumPy and PyTorch for reproducible results.
+    """Set the random seeds of Python, NumPy and PyTorch for reproducible results.
 
     Also makes cuDNN use deterministic algorithms and disables the cuDNN benchmark mode.
     Other PyTorch operations can still be nondeterministic, because

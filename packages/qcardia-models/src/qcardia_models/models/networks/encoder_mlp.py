@@ -39,7 +39,7 @@ class EncoderMLP2d(nn.Module):
         mlp_channels_list: list[int],
         mlp_relu_slope: float = 0.0,
     ) -> None:
-        """Initializes the encoder and the MLP.
+        """Initialize the encoder and the MLP.
 
         Args:
             nr_input_channels: The number of channels of the input image.
@@ -59,7 +59,7 @@ class EncoderMLP2d(nn.Module):
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Calculates the feature vectors of the input images.
+        """Calculate the feature vectors of the input images.
 
         Args:
             x: The input images, shape (N, nr_input_channels, H, W).

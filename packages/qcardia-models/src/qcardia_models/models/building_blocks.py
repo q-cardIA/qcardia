@@ -29,7 +29,7 @@ class Block(nn.Module):
     def __init__(
         self, input_channels: int, output_channels: int, initial_stride: int = 1
     ) -> None:
-        """Initializes the block.
+        """Initialize the block.
 
         Args:
             input_channels: The number of input channels of the block.
@@ -53,7 +53,7 @@ class Block(nn.Module):
         self.lrelu = nn.LeakyReLU(0.01)
 
     def forward(self, x: Tensor) -> Tensor:
-        """Performs the forward pass of the block.
+        """Perform the forward pass of the block.
 
         Args:
             x: The input features, shape (N, input_channels, H, W).
@@ -84,7 +84,7 @@ class Encoder(nn.Module):
     """
 
     def __init__(self, input_channels: int, channels: list[int]) -> None:
-        """Initializes the encoder.
+        """Initialize the encoder.
 
         Args:
             input_channels: The number of channels of the input image.
@@ -98,7 +98,7 @@ class Encoder(nn.Module):
         self.enc_blocks = nn.ModuleList(blocks)
 
     def forward(self, x: Tensor) -> list[Tensor]:
-        """Performs the forward pass for all blocks in the encoder.
+        """Perform the forward pass for all blocks in the encoder.
 
         Args:
             x: The input images, shape (N, input_channels, H, W).
@@ -137,7 +137,7 @@ class Decoder(nn.Module):
         num_classes: int,
         nr_output_scales: int = 1,
     ) -> None:
-        """Initializes the decoder.
+        """Initialize the decoder.
 
         Args:
             channels: The number of channels at each resolution level, from the lowest
@@ -183,7 +183,7 @@ class Decoder(nn.Module):
         self.output_threshold_idx = self.nr_blocks - nr_output_convs
 
     def forward(self, x: Tensor, encoder_features: list[Tensor]) -> list[Tensor]:
-        """Performs the forward pass for all blocks in the decoder.
+        """Perform the forward pass for all blocks in the decoder.
 
         Args:
             x: The lowest-resolution encoder features, shape (N, channels[0], h, w).
@@ -227,7 +227,7 @@ class MultiLayerPerceptron(nn.Module):
         output_feature_size_list: list[int],
         relu_slope: float = 0.0,
     ) -> None:
-        """Initializes the MLP.
+        """Initialize the MLP.
 
         Args:
             input_feature_size: The size of the input feature vector.
@@ -247,7 +247,7 @@ class MultiLayerPerceptron(nn.Module):
         self.mlp = nn.Sequential(*layers)
 
     def forward(self, x: Tensor) -> Tensor:
-        """Performs the forward pass of the MLP.
+        """Perform the forward pass of the MLP.
 
         Args:
             x: The input feature vectors, shape (N, input_feature_size).

@@ -39,7 +39,7 @@ class UNet2d(nn.Module):
         nr_output_classes: int,
         nr_output_scales: int = 1,
     ) -> None:
-        """Initializes the U-Net.
+        """Initialize the U-Net.
 
         Args:
             nr_input_channels: The number of channels of the input image.
@@ -57,7 +57,7 @@ class UNet2d(nn.Module):
         self.decoder = Decoder(channels_list[::-1], nr_output_classes, nr_output_scales)
 
     def forward(self, x: torch.Tensor) -> list[torch.Tensor]:
-        """Calculates the segmentation logits of the input images.
+        """Calculate the segmentation logits of the input images.
 
         Args:
             x: The input images, shape (N, nr_input_channels, H, W), with H and W
@@ -73,7 +73,7 @@ class UNet2d(nn.Module):
         return decoder_outputs
 
     def set_encoder_requires_grad(self, requires_grad: bool) -> None:
-        """Sets requires_grad of all encoder parameters.
+        """Set requires_grad of all encoder parameters.
 
         Use it to freeze or unfreeze the encoder during training.
 

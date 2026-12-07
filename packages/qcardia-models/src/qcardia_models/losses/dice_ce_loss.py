@@ -40,7 +40,7 @@ class DiceLoss(nn.Module):
         logits_to_probabilities: bool = True,
         smooth: float = 1e-5,
     ) -> None:
-        """Initializes the Dice loss with normalized class weights.
+        """Initialize the Dice loss with normalized class weights.
 
         Args:
             class_weights: A list of weights for each class in the segmentation. The
@@ -59,7 +59,7 @@ class DiceLoss(nn.Module):
         self.smooth = smooth
 
     def forward(self, outputs: Tensor, targets: Tensor) -> Tensor:
-        """Calculates the Dice loss for the given predicted and ground truth masks.
+        """Calculate the Dice loss for the given predicted and ground truth masks.
 
         Args:
             outputs: The predicted masks, shape ``(N, C, *spatial)``. Logits if
@@ -108,7 +108,7 @@ class DiceCELoss(nn.Module):
         dice_classes_weights: list[float],
         dice_smooth: float = 1e-5,
     ) -> None:
-        """Initializes the combined Dice and cross-entropy loss.
+        """Initialize the combined Dice and cross-entropy loss.
 
         Args:
             cross_entropy_loss_weight: The weight to apply to the cross-entropy loss.
@@ -130,7 +130,7 @@ class DiceCELoss(nn.Module):
         )
 
     def forward(self, outputs: Tensor, targets: Tensor) -> Tensor:
-        """Calculates the combined Dice and cross-entropy loss.
+        """Calculate the combined Dice and cross-entropy loss.
 
         Args:
             outputs: The predicted logits, shape ``(N, C, *spatial)``.

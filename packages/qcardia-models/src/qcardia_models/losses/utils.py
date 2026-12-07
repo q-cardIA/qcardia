@@ -37,7 +37,7 @@ class EarlyStopper:
     """
 
     def __init__(self, patience: int = 2, min_delta: float = 0) -> None:
-        """Initializes the early stopper.
+        """Initialize the early stopper.
 
         Args:
             patience: The number of epochs with no improvement after which training
@@ -50,7 +50,7 @@ class EarlyStopper:
         self.min_validation_loss = np.inf
 
     def early_stop(self, validation_loss: float) -> bool:
-        """Updates the state with a validation loss and checks if training should stop.
+        """Update the state with a validation loss and check if training should stop.
 
         Args:
             validation_loss: The validation loss of the current epoch.
@@ -83,7 +83,7 @@ class MultiScaleLoss(nn.Module):
     """
 
     def __init__(self, loss_function: nn.Module) -> None:
-        """Initializes the multi-scale loss.
+        """Initialize the multi-scale loss.
 
         Args:
             loss_function: The loss module to apply at each scale, for example
@@ -93,7 +93,7 @@ class MultiScaleLoss(nn.Module):
         self.loss_function = loss_function
 
     def forward(self, outputs: list[Tensor], labels: Tensor) -> Tensor:
-        """Calculates the weighted sum of the losses at all scales.
+        """Calculate the weighted sum of the losses at all scales.
 
         Args:
             outputs: The predicted masks, highest resolution first, each of shape
