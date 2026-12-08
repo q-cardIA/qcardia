@@ -6,7 +6,7 @@ build:
     python: "3.11"
   jobs:
     install:
-      - uv sync --no-default-groups --group docs --no-install-workspace
+      - uv sync --only-group docs
 
 sphinx:
   configuration: docs/source/conf.py

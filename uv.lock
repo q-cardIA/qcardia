@@ -37,6 +37,8 @@ docs = [
     { name = "furo", specifier = ">=2025.12.19" },
     { name = "myst-parser", specifier = ">=5.2.0" },
     { name = "numpy", specifier = ">=1.26.3" },
+    { name = "pydicom", specifier = ">=2.4.4" },
+    { name = "pyyaml", specifier = ">=6.0.1" },
     { name = "sphinx", specifier = ">=9.0.4" },
     { name = "sphinx-copybutton", specifier = ">=0.5.2" },
 ]
