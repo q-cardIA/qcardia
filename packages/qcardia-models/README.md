@@ -5,6 +5,7 @@ A PyTorch based library to build and handle medical imaging model pipelines. Can
 |-|-|-|-|
 | 1 | U-Net   | 2D | Dense predictions (e.g. segmentation)
 | 2 | EncoderMLP | 2D | Encoder pretraining tasks
+| 3 | EncoderMLP classifier | 2D | Classification, with one or more classification heads
 
 
 ### Installation
@@ -35,7 +36,7 @@ pip install -e "path/to/qcardia-models"
 While it is recommended to use a configuration file to initialize models, models can be initialized as shown below:
 
 ```python
-from qcardia_models.models import EncoderMLP2d, UNet2d
+from qcardia_models.models import EncoderMLP2d, EncoderMLP2dClassifier, UNet2d
 
 # U-Net model
 unet_model = UNet2d(
@@ -50,6 +51,14 @@ encodermlp_model = EncoderMLP2d(
     nr_input_channels=1,
     encoder_channels_list=[32, 64, 128, 256, 512, 512, 512],
     mlp_channels_list=[512, 512, 512],
+)
+
+# Encoder + MLP model with two classification heads,
+classifier_model = EncoderMLP2dClassifier(
+    nr_input_channels=1,
+    encoder_channels_list=[32, 64, 128, 256, 512, 512, 512],
+    mlp_channels_list=[512, 512, 512],
+    nr_head_classes=[10, 4],  # an int gives one tensor output in place of a tensor list
 )
 ```
 
