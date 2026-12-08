@@ -13,6 +13,14 @@ Typical usage example::
   )
   features = model(images)  # shape (N, 512)
   loss = NTXentLoss()(features, labels)
+
+  classifier = EncoderMLP2dClassifier(
+      nr_input_channels=1,
+      encoder_channels_list=[32, 64, 128, 256, 512],
+      mlp_channels_list=[512, 512, 512],
+      nr_head_classes=[10, 4],
+  )
+  first_logits, second_logits = classifier(images)  # shapes (N, 10) and (N, 4)
 """
 
 from collections.abc import Sequence
