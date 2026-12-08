@@ -160,9 +160,10 @@ def reformat_cardisort(
          └─ cardisort/
             ├─ champ_data/
             ├─ new_data/
+            ├─ sola_numpy_output/
             ├─ v1_data/
             ├─ vida_numpy_output/
-            └─ 2021-10-25OptimisedSerDescMatchingMRIUpdated.csv  (series-label mapping)
+            └─ 2026-12-07OptimisedSerDescMatchingMRI.csv  (series-label mapping)
 
     Each source folder has one subfolder per subject. Subject folder names must be
     unique over all source folders.
@@ -201,6 +202,7 @@ def reformat_cardisort(
         "new_data",
         "champ_data",
         "vida_numpy_output",
+        "sola_numpy_output",
     ]
 
     source_paths = [
