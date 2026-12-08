@@ -25,6 +25,8 @@ extensions = [
 ]
 
 autosummary_generate = True
+# Google style puts the constructor Args in __init__ (ruff D107); show them with the class.
+autoclass_content = "both"
 napoleon_google_docstring = True
 napoleon_numpy_docstring = False
 
