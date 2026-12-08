@@ -73,3 +73,77 @@ class EncoderMLP2d(nn.Module):
         pooled_features = self.pooling(encoder_features)  # global average pooling
         flat_features = torch.flatten(pooled_features, start_dim=1)  # flatten features
         return self.mlp(flat_features)
+
+
+class EncoderMLP2dClassifier(nn.Module):
+    """Encoder MLP backbone with one or more separate classification heads.
+
+    Attributes:
+        backbone: The EncoderMLP2d module that calculates the feature vectors.
+        return_list: True if forward returns a list of logits tensors, also for one
+            head. False if nr_head_classes is an int, then forward returns one tensor.
+        classification_heads: The linear classification heads, one for each value of
+            nr_head_classes.
+    """
+
+    def __init__(
+        self,
+        nr_input_channels: int,
+        encoder_channels_list: Sequence[int],
+        mlp_channels_list: Sequence[int],
+        nr_head_classes: int | Sequence[int],
+    ) -> None:
+        """Build the backbone and the classification heads.
+
+        Args:
+            nr_input_channels: Number of input image channels.
+            encoder_channels_list: Number of channels of each encoder level.
+            mlp_channels_list: Number of channels of each MLP layer. The last value is
+                the number of features that go into the classification heads.
+            nr_head_classes: Number of classes of the one classification head, or a
+                sequence with the number of classes of each classification head. With
+                a sequence, forward returns a list, also if it has only one value.
+        """
+        super().__init__()
+        self.backbone = EncoderMLP2d(
+            nr_input_channels=nr_input_channels,
+            encoder_channels_list=encoder_channels_list,
+            mlp_channels_list=mlp_channels_list,
+        )
+
+        self.return_list = not isinstance(nr_head_classes, int)
+
+        # Repeat isinstance so that type checkers narrow nr_head_classes. They cannot
+        # narrow it with the return_list attribute.
+        if isinstance(nr_head_classes, int):
+            nr_head_classes = [nr_head_classes]
+
+        self.classification_heads = nn.ModuleList(
+            [
+                nn.Linear(mlp_channels_list[-1], nr_classes)
+                for nr_classes in nr_head_classes
+            ]
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor | list[torch.Tensor]:
+        """Get the logits of each classification head for a batch of images.
+
+        Args:
+            x: The input images, shape (N, nr_input_channels, H, W).
+
+        Returns:
+            The logits, shape (N, nr_classes), if nr_head_classes is an int. If
+            nr_head_classes is a sequence, a list with one such tensor for each
+            classification head.
+        """
+        features = self.backbone(x)
+
+        logits = [
+            classification_head(features)
+            for classification_head in self.classification_heads
+        ]
+
+        if self.return_list:
+            return logits
+
+        return logits[0]
