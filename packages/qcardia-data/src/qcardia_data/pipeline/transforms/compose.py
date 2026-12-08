@@ -50,8 +50,18 @@ def build_transform(
         separate_key_pairs=True,
     )
     all_keys = image_keys + label_keys
+
+    # Determine whether to load the cached files with memory mapping (mmap), which only
+    # reads the selected channels from disk to reduce data loading times.
+    preprocessing = config["data"].get("preprocessing", "none")
+    mmap_load = (
+        str(preprocessing).lower() != "none"
+        and "select_channels" in preprocessing
+        and preprocessing["select_channels"]["mmap_load"]
+    )
+
     transform_list = [
-        LoadCachedDatad(keys=cached_path_key, ignored_keys=None),
+        LoadCachedDatad(keys=cached_path_key, ignored_keys=None, mmap_load=mmap_load),
     ]
 
     # add additional random operation (that cannot do anything) in the data pipeline to
