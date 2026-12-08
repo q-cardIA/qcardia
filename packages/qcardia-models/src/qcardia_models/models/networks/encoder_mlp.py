@@ -1,7 +1,8 @@
-"""2D U-Net encoder with a multilayer perceptron projection head for pretraining.
+"""2D U-Net encoder with an MLP head, for pretraining and for classification.
 
-The encoder is pretrained with a contrastive loss, for example NTXentLoss, for use in
-UNet2d.
+EncoderMLP2d is pretrained with a contrastive loss, for example NTXentLoss, for use in
+UNet2d. EncoderMLP2dClassifier adds one or more linear classification heads to an
+EncoderMLP2d backbone.
 
 Typical usage example::
 
@@ -76,7 +77,9 @@ class EncoderMLP2d(nn.Module):
 
 
 class EncoderMLP2dClassifier(nn.Module):
-    """Encoder MLP backbone with one or more separate classification heads.
+    """EncoderMLP2d backbone with one or more separate linear classification heads.
+
+    All classification heads get the same feature vectors from the backbone.
 
     Attributes:
         backbone: The EncoderMLP2d module that calculates the feature vectors.
@@ -94,15 +97,15 @@ class EncoderMLP2dClassifier(nn.Module):
         nr_head_classes: int | Sequence[int],
         mlp_relu_slope: float = 0.0,
     ) -> None:
-        """Build the backbone and the classification heads.
+        """Initialize the backbone and the classification heads.
 
         Args:
-            nr_input_channels: Number of input image channels.
-            encoder_channels_list: Number of channels of each encoder level.
-            mlp_channels_list: Number of channels of each MLP layer. The last value is
-                the number of features that go into the classification heads.
-            nr_head_classes: Number of classes of the one classification head, or a
-                sequence with the number of classes of each classification head. With
+            nr_input_channels: The number of channels of the input image.
+            encoder_channels_list: The number of output channels of each encoder block.
+            mlp_channels_list: The output size of each MLP layer. The last value is the
+                size of the feature vector that goes into the classification heads.
+            nr_head_classes: The number of classes of the one classification head, or
+                a sequence with the number of classes of each classification head. With
                 a sequence, forward returns a list, also if it has only one value.
             mlp_relu_slope: The negative slope of the Leaky ReLU activations between the
                 MLP layers. Defaults to 0.0, which is a standard ReLU.
