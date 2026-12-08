@@ -32,8 +32,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 # Columns of the dataset .csv file, one row per saved series. An empty value (NaN)
-# means unknown; Sequence and Plane use -1 for a series without a label. Keep SubjectID
-# as the first column, as read_dataset_csv reads the file with index_col=0.
+# means unknown; Sequence and Plane use -1 for a series without a label, which allows
+# keeping the integer data type for the class indices.
 CSV_COLUMNS: list[str] = [
     "SubjectID",  # name of the subject folder
     "SeriesID",  # ProtocolName (Siemens), SeriesInstanceUID (Philips/GE), ScanID (NPZ)

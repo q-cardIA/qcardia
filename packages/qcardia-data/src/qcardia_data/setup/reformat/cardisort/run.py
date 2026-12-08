@@ -60,8 +60,9 @@ def _save_dataset_csv(
         csv_df = csv_df.sort_values(
             by=["SubjectID", "SeriesDescription", "SeriesID", "NiftiPath"],
             key=lambda column: column.map(natural_key),
+            ignore_index=True,
         )
-    csv_df.to_csv(csv_path, index=False)
+    csv_df.to_csv(csv_path)
 
 
 def _reformat_cardisort(
