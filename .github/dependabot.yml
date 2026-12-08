@@ -1,0 +1,31 @@
+# Dependabot version updates for the uv workspace. The root uv.lock covers every
+# package in packages/, so one entry at "/" is enough.
+# Add a "github-actions" entry when the repository gets a workflow in .github/workflows/.
+version: 2
+
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps"
+    labels:
+      - "dependencies"
+    groups:
+      # Minor and patch updates arrive as one PR. Major updates stay separate.
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # These packages change model output or the GPU stack. Update them by hand
+      # and run the model tests first.
+      - dependency-name: "torch"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "numpy"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "pyside6"
+        update-types: ["version-update:semver-major"]
