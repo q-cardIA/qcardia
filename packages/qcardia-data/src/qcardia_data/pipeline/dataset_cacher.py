@@ -40,6 +40,7 @@ class DatasetCacher:
         cached_data_path (Path): path to folder of all cached datasets
         cached_dataset_path (Path): path to specific cached dataset folder
         cached_dataset_csv_path (Path): path to cached dataset csv file
+        per_series (bool): whether the datasubsets have one csv row per series
     """
 
     def __init__(self, config: dict, data_split_dict: dict) -> None:
@@ -81,6 +82,10 @@ class DatasetCacher:
         [dataset type][dimensionality]-[datasubset name]_[nr datasubset subjects]-
         [image key]=[label key](-meta_only_labels)-[included subjects].
 
+        If a datasubset is per series (multiple series/scans per subject), the total nr
+        of datasubset series is also added to the dataset name, while their series IDs
+        are added to the hasher for included subjects.
+
         Multiple datasubsets and image/label keypairs are possible. The presenence
         of meta_only_labels indicates the setting of the same name. The included
         subjects are encoded in a unique hash. Full examples:
@@ -101,12 +106,36 @@ class DatasetCacher:
         dataset_name += self.config["data"]["dimensionality"]  # dimensionality
 
         hasher = hashlib.md5()
+        per_series_flags = []
         for datasubset_name in sorted(subjects_dict.keys()):
+            # check if the datasubset is per series
+            csv_df = read_dataset_csv(
+                self.reformatted_data_path / f"{datasubset_name}.csv",
+            )
+            per_series = "NiftiPath" in csv_df.columns
+            per_series_flags.append(per_series)
+            nr_series = 0  # total nr of series, added to dataset name if per series
+
             # datasubset name + nr datasubset subjects
             dataset_name += f"-{datasubset_name}_{len(subjects_dict[datasubset_name])}"
             hasher.update(datasubset_name.encode())  # update hash with dataset name
             for subject in sorted(subjects_dict[datasubset_name]):
                 hasher.update(subject.encode())  # update hash with included subjects
+                if per_series:
+                    subject_rows = csv_df[csv_df["SubjectID"] == str(subject)]
+                    for _, row in subject_rows.iterrows():
+                        # update hash with series ID
+                        hasher.update(str(row["SeriesID"]).encode())
+                    nr_series += len(subject_rows)
+
+            if per_series:
+                dataset_name += f"_{nr_series}"  # total nr datasubset series
+
+        # The cache transform uses one channel_dim for all datasubsets
+        self.per_series = any(per_series_flags)
+        if self.per_series and not all(per_series_flags):
+            msg = "per series and per subject datasubsets cannot be cached together"
+            raise ValueError(msg)
 
         key_pairs = process_key_pairs(self.config["dataset"]["key_pairs"])
         using_labels = False  # used to ignore meta_only_labels if no labels are used
@@ -153,7 +182,36 @@ class DatasetCacher:
                 self.reformatted_data_path / f"{datasubset_name}.csv",
             )
 
+            per_series = "NiftiPath" in csv_df.columns
+
             for subject_id in subjects_dict[datasubset_name]:
+                if per_series:
+                    # CSV has one row per series with a NiftiPath column: build one
+                    # data dict per series, storing all non-path CSV columns as metadata
+                    subject_rows = csv_df[csv_df["SubjectID"] == str(subject_id)]
+                    for _, row in subject_rows.iterrows():
+                        nifti_path = self.reformatted_data_path / row["NiftiPath"]
+                        if not nifti_path.exists():
+                            msg = f"'{nifti_path}' not found"
+                            raise FileNotFoundError(msg)
+                        meta = {
+                            "source": str(nifti_path.resolve()),
+                            "dataset": datasubset_name,
+                            "subject_id": str(subject_id),
+                            "series_id": str(row["SeriesID"]),
+                        }
+                        for col in csv_df.columns:
+                            if col not in ("SubjectID", "NiftiPath", "SeriesID"):
+                                value = row[col]
+                                if pd.isna(value):
+                                    if pd.api.types.is_numeric_dtype(csv_df[col]):
+                                        value = -1
+                                    else:
+                                        value = ""
+                                meta[col.lower()] = value
+                        data_dicts.append({"image": nifti_path, "meta_dict": meta})
+                    continue
+
                 # save meta data in a meta dictionary
                 subject_path = self.reformatted_data_path / datasubset_name / subject_id
                 data_dict = {
@@ -231,13 +289,16 @@ class DatasetCacher:
                 f"dimensionality {dimensionality} not implemented",
             )
 
+        # per series NIfTI files have the slices of the series on the last axis
+        channel_dim = -1 if self.per_series else "no_channel"
+
         # build transform
         transforms = [
             LoadImaged(keys=all_keys, allow_missing_keys=True, image_only=False),
             EnsureChannelFirstd(
                 keys=all_keys,
                 allow_missing_keys=True,
-                channel_dim="no_channel",
+                channel_dim=channel_dim,
             ),
             ToTensord(keys=all_keys, allow_missing_keys=True),
             # ensure shape/size to (channel, height, width, depth, time)
@@ -326,39 +387,49 @@ class DatasetCacher:
                 data_csv = data_csv_dict[dataset]
                 file_name = f"{dataset}-{subject_id}"
 
-                # add slice information to file name
-                if "slice_nr" in data_dict["meta_dict"]:
-                    slice_nr = data_dict["meta_dict"]["slice_nr"]
-                    file_name += f"-{slice_nr:02}"
+                if "series_id" in data_dict["meta_dict"]:
+                    # per-series datasets: use a hash of the series ID so each series
+                    # gets a unique file while subject grouping is preserved
+                    series_hash = hashlib.md5(
+                        data_dict["meta_dict"]["series_id"].encode()
+                    ).hexdigest()[:8]
+                    file_name += f"-{series_hash}"
                 else:
-                    file_name += "-__"  # all slices included/no depth dimension
+                    # add slice information to file name
+                    if "slice_nr" in data_dict["meta_dict"]:
+                        slice_nr = data_dict["meta_dict"]["slice_nr"]
+                        file_name += f"-{slice_nr:02}"
+                    else:
+                        file_name += "-__"  # all slices included/no depth dimension
 
-                # add frame information to file name and meta dict
-                if "frame_nr" in data_dict["meta_dict"]:
-                    og_frame_nr = data_dict["meta_dict"]["frame_nr"]
-                    total_nr_frames = data_dict["meta_dict"]["total_nr_frames"]
-                    ed_frame = data_csv[data_csv["SubjectID"] == subject_id][
-                        "ED"
-                    ].item()
-                    es_frame = data_csv[data_csv["SubjectID"] == subject_id][
-                        "ES"
-                    ].item()
-                    if self.special_mode is not None:
-                        # when in special mode, skip frames not of interest
-                        if (
-                            self.special_mode == "ed_only" and ed_frame != og_frame_nr
-                        ) or (
-                            self.special_mode == "es_only" and es_frame != og_frame_nr
-                        ):
-                            continue
-                    data_dict["meta_dict"]["is_ed"] = ed_frame == og_frame_nr
-                    data_dict["meta_dict"]["is_es"] = es_frame == og_frame_nr
+                    # add frame information to file name and meta dict
+                    if "frame_nr" in data_dict["meta_dict"]:
+                        og_frame_nr = data_dict["meta_dict"]["frame_nr"]
+                        total_nr_frames = data_dict["meta_dict"]["total_nr_frames"]
+                        ed_frame = data_csv[data_csv["SubjectID"] == subject_id][
+                            "ED"
+                        ].item()
+                        es_frame = data_csv[data_csv["SubjectID"] == subject_id][
+                            "ES"
+                        ].item()
+                        if self.special_mode is not None:
+                            # when in special mode, skip frames not of interest
+                            if (
+                                self.special_mode == "ed_only"
+                                and ed_frame != og_frame_nr
+                            ) or (
+                                self.special_mode == "es_only"
+                                and es_frame != og_frame_nr
+                            ):
+                                continue
+                        data_dict["meta_dict"]["is_ed"] = ed_frame == og_frame_nr
+                        data_dict["meta_dict"]["is_es"] = es_frame == og_frame_nr
 
-                    frame_nr = (og_frame_nr - ed_frame) % total_nr_frames
-                    data_dict["meta_dict"]["frame_nr"] = frame_nr
-                    file_name += f"-{frame_nr:02}"
-                else:
-                    file_name += "-__"  # all frames included/no time dimension
+                        frame_nr = (og_frame_nr - ed_frame) % total_nr_frames
+                        data_dict["meta_dict"]["frame_nr"] = frame_nr
+                        file_name += f"-{frame_nr:02}"
+                    else:
+                        file_name += "-__"  # all frames included/no time dimension
 
                 data_dict["meta_dict"]["file_id"] = file_name  # save file id
 
@@ -405,9 +476,18 @@ class DatasetCacher:
         Returns:
             pd.DataFrame: dataframe with relevant information of subject
         """
-        df_entry = data_csv.loc[
+        match_subject_bool = (
             data_csv["SubjectID"] == data_dict["meta_dict"]["subject_id"]
-        ].copy()
+        )
+
+        if "series_id" in data_dict["meta_dict"]:
+            match_series_bool = (
+                data_csv["SeriesID"].astype(str) == data_dict["meta_dict"]["series_id"]
+            )
+            # match subject + series IDs (series IDs are reused for different subjects)
+            df_entry = data_csv.loc[match_subject_bool & match_series_bool].copy()
+        else:
+            df_entry = data_csv.loc[match_subject_bool].copy()
 
         for key in data_dict["meta_dict"]:
             if key not in ["source", "is_ed", "is_es"]:
