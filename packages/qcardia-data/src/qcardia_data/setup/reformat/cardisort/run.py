@@ -39,7 +39,9 @@ def _save_dataset_csv(
     """Save the rows of all series as the dataset .csv file.
 
     The rows are sorted in natural order by SubjectID, SeriesDescription, SeriesID and
-    NiftiPath. Columns that are not in CSV_COLUMNS are dropped.
+    NiftiPath. Columns that are not in CSV_COLUMNS are dropped. The file has an index
+    column, like the .csv files of the other reformatted datasets, because
+    read_dataset_csv reads the first column as the index.
 
     Args:
         csv_rows: The rows of all series, one dict per series with the keys in
