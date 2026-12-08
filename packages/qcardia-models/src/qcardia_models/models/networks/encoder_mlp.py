@@ -92,6 +92,7 @@ class EncoderMLP2dClassifier(nn.Module):
         encoder_channels_list: Sequence[int],
         mlp_channels_list: Sequence[int],
         nr_head_classes: int | Sequence[int],
+        mlp_relu_slope: float = 0.0,
     ) -> None:
         """Build the backbone and the classification heads.
 
@@ -103,12 +104,15 @@ class EncoderMLP2dClassifier(nn.Module):
             nr_head_classes: Number of classes of the one classification head, or a
                 sequence with the number of classes of each classification head. With
                 a sequence, forward returns a list, also if it has only one value.
+            mlp_relu_slope: The negative slope of the Leaky ReLU activations between the
+                MLP layers. Defaults to 0.0, which is a standard ReLU.
         """
         super().__init__()
         self.backbone = EncoderMLP2d(
             nr_input_channels=nr_input_channels,
             encoder_channels_list=encoder_channels_list,
             mlp_channels_list=mlp_channels_list,
+            mlp_relu_slope=mlp_relu_slope,
         )
 
         self.return_list = not isinstance(nr_head_classes, int)
