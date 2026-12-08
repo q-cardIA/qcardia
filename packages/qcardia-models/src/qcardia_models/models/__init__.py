@@ -1,5 +1,9 @@
 """2D U-Net and encoder-MLP networks."""
 
-__all__ = ["EncoderMLP2d", "UNet2d"]
+__all__ = ["EncoderMLP2d", "EncoderMLP2dClassifier", "UNet2d"]
 
-from qcardia_models.models.networks import EncoderMLP2d, UNet2d
+from qcardia_models.models.networks import (
+    EncoderMLP2d,
+    EncoderMLP2dClassifier,
+    UNet2d,
+)
