@@ -56,20 +56,20 @@ class LabelClassMap:
                 # Prevent accidental looping over string datatype label classes. For now
                 # it is expected that label classes are converted to unique integers
                 # during data reformatting.
-                message = (
+                msg = (
                     "label class mapping expects (iterable of) integer(s) classes, "
                     + f"found string `{label_class}` (idx {idx})"
                 )
-                raise TypeError(message)
+                raise TypeError(msg)
 
             group = [label_class] if isinstance(label_class, int) else list(label_class)
             for original_class in group:
                 if original_class in self._mapped_classes:
-                    message = (
+                    msg = (
                         f"label class mapping contains class {original_class} more "
                         + "than once"
                     )
-                    raise ValueError(message)
+                    raise ValueError(msg)
                 self._mapped_classes[original_class] = idx
             self._groups.append(group)
 
