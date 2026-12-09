@@ -88,6 +88,13 @@ class DataModule:
             self.data_split,
             print_summary=print_summary,
         )
+
+        # Print the label class map of each label at verbosity level 2 and higher.
+        verbosity = self.config["general"]["verbosity"]
+        if self.label_class_maps is not None and verbosity > 1:
+            for label_name, label_class_map in self.label_class_maps.items():
+                print(f"  {label_name}: {label_class_map}")
+
         columns_of_interest = self.config["dataset"]["train_weighted_sampling_columns"]
         if (
             isinstance(columns_of_interest, str)
