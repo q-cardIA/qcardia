@@ -60,7 +60,7 @@ def build_transform(
 
     # Determine whether to load the cached files with memory mapping (mmap), which only
     # reads the selected channels from disk to reduce data loading times.
-    preprocessing = config["data"].get("preprocessing", "none")
+    preprocessing = config["data"].get("preprocessing")
     mmap_load = (
         str(preprocessing).lower() != "none"
         and "select_channels" in preprocessing
