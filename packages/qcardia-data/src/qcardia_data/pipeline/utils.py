@@ -227,9 +227,9 @@ def build_sampler_weights(
     if print_marginal_class_balancing_scores and len(columns_of_interest) > 1:
         print(f"weighted sampling active for classes: {columns_of_interest}", end=", ")
         if marginal_class_balancing_settings is not None:
-            print("minimizing overall marginal class imbalance")
+            print("Minimizing overall marginal class imbalance...")
         else:
-            print("balancing every possible combination of all classes")
+            print("Balancing every possible combination of all classes...")
         print_marginal_balance_scores(weights, columns_of_interest_df)
 
     # Add previously removed samples back to weights with a value of 0.0.
@@ -428,7 +428,7 @@ def print_marginal_balance_scores(
             for class_int, score in zip(uniques, relative_scores, strict=True)
         ]
 
-    print("marginal balance scores per class:")
+    print("Marginal balance scores per class:")
     for column_of_interest, score_tuples in named_scores.items():
         scores = np.array([score_tuple[1] for score_tuple in score_tuples])
         summary = f"min={np.min(scores):0.2f}, median={np.median(scores):0.2f}, max={np.max(scores):0.2f}"
@@ -439,7 +439,7 @@ def print_marginal_balance_scores(
         print(f"  {column_of_interest}: {summary}\n    {', '.join(score_texts)}")
 
     print(
-        "these marginal balance scores represent how close each class is to its ideal sampling rate to balance class occurrence:\n"
+        "These marginal balance scores represent how close each class is to its ideal sampling rate to balance class occurrence:\n"
         "0.0 = not sampled, <1.0 = undersampled, 1.0 = ideally balanced, >1.0 = oversampled"
     )
 
