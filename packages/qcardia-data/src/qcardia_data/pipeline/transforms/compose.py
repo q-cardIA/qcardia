@@ -79,7 +79,8 @@ def build_transform(
             RandChangeSeedd(keys=image_keys, allow_missing_keys=True, prob=1.0),
         )
 
-    if config["data"]["intensity"]["reference_level"] == "image":
+    reference_level = config["data"]["intensity"]["reference_level"]
+    if reference_level == "image":
         transform_list.append(BuildImageMetaDatad(keys=image_keys, intensity=True))
 
     if config["data"]["nr_sample_copies"] > 0:
@@ -212,7 +213,6 @@ def build_transform(
                 ),
             )
 
-    reference_level = config["data"]["intensity"]["reference_level"]
     use_saved_meta_values = reference_level not in ["current", "channel"]
     per_channel = reference_level == "channel"
     if config["data"]["intensity"]["normalization_mode"] == "standardize":
@@ -298,14 +298,13 @@ def build_transform(
             ],
         )
         if "solarization" in augmentation_dict:
-            use_saved_max = config["data"]["intensity"]["reference_level"] != "current"
             transform_list.append(
                 RandSolarized(
                     keys=image_keys,
                     allow_missing_keys=True,
                     prob=augmentation_dict["solarization"]["prob"],
                     threshold=augmentation_dict["solarization"]["threshold"],
-                    use_saved_max=use_saved_max,
+                    use_saved_max=use_saved_meta_values,
                 ),
             )
 
