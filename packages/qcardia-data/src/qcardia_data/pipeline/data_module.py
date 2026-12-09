@@ -111,7 +111,7 @@ class DataModule:
             # at minimizing marginal class imbalance instead of balancing each possible
             # combination of class values.
             marginal_class_balancing_settings = self.config["dataset"].get(
-                "marginal_class_balancing_settings", None
+                "marginal_class_balancing_settings"
             )
             if str(marginal_class_balancing_settings).lower() == "none":
                 marginal_class_balancing_settings = None
