@@ -240,6 +240,27 @@ def build_transform(
         )
 
     if augmentation:
+        if "mask_channels" in config["data"]["augmentation"]:
+            mask_dict = config["data"]["augmentation"]["mask_channels"]
+            transform_list.append(
+                RandMaskChannelsd(
+                    keys=image_keys,
+                    allow_missing_keys=True,
+                    prob=mask_dict["prob"],
+                    channel_prob=mask_dict["channel_prob"],
+                    max_nr_masked=mask_dict["max_nr_masked"],
+                    masking_intensity_value=mask_dict["masking_intensity_value"],
+                )
+            )
+        if "shuffle_channels" in config["data"]["augmentation"]:
+            transform_list.append(
+                RandShuffleChannelsd(
+                    keys=image_keys,
+                    allow_missing_keys=True,
+                    prob=config["data"]["augmentation"]["shuffle_channels"]["prob"],
+                )
+            )
+
         transform_list.extend(
             [
                 RandGaussianNoised(
@@ -286,26 +307,6 @@ def build_transform(
                     threshold=augmentation_dict["solarization"]["threshold"],
                     use_saved_max=use_saved_max,
                 ),
-            )
-        if "mask_channels" in config["data"]["augmentation"]:
-            mask_dict = config["data"]["augmentation"]["mask_channels"]
-            transform_list.append(
-                RandMaskChannelsd(
-                    keys=image_keys,
-                    allow_missing_keys=True,
-                    prob=mask_dict["prob"],
-                    channel_prob=mask_dict["channel_prob"],
-                    max_nr_masked=mask_dict["max_nr_masked"],
-                    masking_intensity_value=mask_dict["masking_intensity_value"],
-                )
-            )
-        if "shuffle_channels" in config["data"]["augmentation"]:
-            transform_list.append(
-                RandShuffleChannelsd(
-                    keys=image_keys,
-                    allow_missing_keys=True,
-                    prob=config["data"]["augmentation"]["shuffle_channels"]["prob"],
-                )
             )
 
     if config["data"]["intensity"]["clamp"]["active"]:
