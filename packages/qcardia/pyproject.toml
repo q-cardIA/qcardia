@@ -1,6 +1,6 @@
 [project]
 name = "qcardia"
-version = "0.2.0"
+version = "0.1.0"
 description = "Deploy trained deep learning models for quantitative cardiac image analysis: CardiSort sorting, series objects and segmentation inference."
 readme = "README.md"
 license = "Apache-2.0"
@@ -29,8 +29,8 @@ dependencies = [
     "opencv-python>=4.10",
     "pydicom>=2.4.4",
     "pyyaml>=6.0.1",
-    "qcardia-data>=1.0,<2",
-    "qcardia-models>=1.0,<2",
+    "qcardia-data>=0.1,<0.2",
+    "qcardia-models>=0.1,<0.2",
     "requests>=2.31",
     "scikit-image>=0.22",
     "scipy>=1.12",

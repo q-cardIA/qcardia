@@ -54,7 +54,7 @@ user-interface dependency.
 Install a single package from a release tag:
 
 ```bash
-pip install "git+https://github.com/q-cardIA/qcardia@v1.0.0#subdirectory=packages/qcardia-data"
+pip install "git+https://github.com/q-cardIA/qcardia@v0.1.0#subdirectory=packages/qcardia-data"
 ```
 
 Replace the subdirectory to install a different package. Available tags are listed
@@ -63,7 +63,7 @@ in the [releases tab](https://github.com/q-cardIA/qcardia/releases).
 Most users need only `qcardia`, which pulls the libraries it depends on:
 
 ```bash
-pip install "git+https://github.com/q-cardIA/qcardia@v1.0.0#subdirectory=packages/qcardia"
+pip install "git+https://github.com/q-cardIA/qcardia@v0.1.0#subdirectory=packages/qcardia"
 ```
 
 ### Development install
