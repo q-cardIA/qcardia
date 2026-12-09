@@ -113,6 +113,8 @@ class DataModule:
             marginal_class_balancing_settings = self.config["dataset"].get(
                 "marginal_class_balancing_settings", None
             )
+            if str(marginal_class_balancing_settings).lower() == "none":
+                marginal_class_balancing_settings = None
 
             # Option to prevent samples with a negative value in any of the columns of
             # interest from being sampled, and thus assume that all weighted sampling
