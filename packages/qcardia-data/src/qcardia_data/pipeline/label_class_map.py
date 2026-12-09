@@ -102,3 +102,27 @@ class LabelClassMap:
         """Return the mapping as text, e.g. "1 -> 0, 3 -> 1, 4 -> 1, other -> 2"."""
         mappings = [f"{k} -> {v}" for k, v in self.to_dict().items()]
         return ", ".join(mappings)
+
+
+def build_label_class_maps(config: dict) -> dict[str, LabelClassMap] | None:
+    """Build the label class map of each label from the label_class_mapping option.
+
+    Args:
+        config: The configuration dictionary.
+
+    Returns:
+        A dict with the label class map of each label, with the label names as keys, or
+        None if the label_class_mapping option is not in config["data"].
+
+    Raises:
+        TypeError: If a label in the label_class_mapping option contains a string.
+        ValueError: If a label in the label_class_mapping option contains an original
+            class more than once.
+    """
+    mapping_config = config["data"].get("label_class_mapping")
+    if mapping_config is None:
+        return None
+    return {
+        label_name: LabelClassMap(config_classes)
+        for label_name, config_classes in mapping_config.items()
+    }
