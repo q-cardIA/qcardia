@@ -225,11 +225,11 @@ def build_sampler_weights(
 
     # Print details and results of the multi-class balancing if relevant.
     if print_marginal_class_balancing_scores and len(columns_of_interest) > 1:
-        print(f"weighted sampling active for classes: {columns_of_interest}", end=", ")
+        print(f"Weighted sampling active for classes: {columns_of_interest}", end=", ")
         if marginal_class_balancing_settings is not None:
-            print("Minimizing overall marginal class imbalance...")
+            print("minimizing overall marginal class imbalance...")
         else:
-            print("Balancing every possible combination of all classes...")
+            print("balancing every possible combination of all classes...")
         print_marginal_balance_scores(weights, columns_of_interest_df)
 
     # Add previously removed samples back to weights with a value of 0.0.
