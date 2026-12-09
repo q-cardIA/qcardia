@@ -309,11 +309,15 @@ def build_transform(
             )
 
     if config["data"]["intensity"]["clamp"]["active"]:
+        min_intensity = config["data"]["intensity"]["clamp"]["min_intensity"]
+        max_intensity = config["data"]["intensity"]["clamp"]["max_intensity"]
+        min_intensity = None if str(min_intensity).lower() == "none" else min_intensity
+        max_intensity = None if str(max_intensity).lower() == "none" else max_intensity
         transform_list.append(
             ClampIntensityd(
                 keys=image_keys,
-                min_intensity=config["data"]["intensity"]["clamp"]["min_intensity"],
-                max_intensity=config["data"]["intensity"]["clamp"]["max_intensity"],
+                min_intensity=min_intensity,
+                max_intensity=max_intensity,
             ),
         )
 
