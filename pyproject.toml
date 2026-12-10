@@ -100,9 +100,9 @@ unfixable = []
 dummy-variable-rgx = "^(_+|(_+[\\p{XID_Continue}]*[\\p{XID_Continue}--_]+?))$"
 
 [tool.ruff.lint.pydocstyle]
-# The google convention disables D401 and D404 as these are not required, but they are
-# allowed. Google convention does require consistency, which re-enabling D401 and D404
-# above enforces as the imperative mood everywhere.
+# The google convention turns off D401 and D404. The Google style guide allows the
+# descriptive and the imperative mood, but asks for one mood in a file. Ruff can only
+# check the imperative mood, so D401 and D404 are selected above.
 convention = "google"
 
 [tool.ruff.lint.pep8-naming]
