@@ -112,8 +112,8 @@ def build_label_class_maps(config: dict) -> dict[str, LabelClassMap] | None:
 
     Returns:
         A dict with the label class map of each label, with the label names as keys, or
-        None if the label_class_mapping option is not in config["data"] or is None
-        (or "None" in any case).
+        None if the label_class_mapping option is not in config["data"], is empty or is
+        None (or "None" in any case).
 
     Raises:
         TypeError: If a label in the label_class_mapping option contains a string.
@@ -121,7 +121,7 @@ def build_label_class_maps(config: dict) -> dict[str, LabelClassMap] | None:
             class more than once.
     """
     mapping_config = config["data"].get("label_class_mapping")
-    if str(mapping_config).lower() == "none":
+    if not mapping_config or str(mapping_config).lower() == "none":
         return None
     return {
         label_name: LabelClassMap(config_classes)
