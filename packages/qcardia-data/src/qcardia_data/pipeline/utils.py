@@ -412,7 +412,9 @@ def print_marginal_balance_scores(
     named_scores = {}
     for column in columns_of_interest_df.columns:
         values = columns_of_interest_df[column].to_numpy()
-        codes, uniques = pd.factorize(values, sort=False)
+
+        # Sort the classes for the print, with missing values (NaN) as the last class.
+        codes, uniques = pd.factorize(values, sort=True, use_na_sentinel=False)
 
         # Sum the sampling probabilities belonging to each class.
         class_probabilities = np.bincount(
@@ -434,7 +436,7 @@ def print_marginal_balance_scores(
         summary = f"min={np.min(scores):0.2f}, median={np.median(scores):0.2f}, max={np.max(scores):0.2f}"
         score_texts = [
             f"{column_of_interest_class_name}: {score:.2f}"
-            for column_of_interest_class_name, score in sorted(score_tuples)
+            for column_of_interest_class_name, score in score_tuples
         ]
         print(f"  {column_of_interest}: {summary}\n    {', '.join(score_texts)}")
 
