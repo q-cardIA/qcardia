@@ -216,7 +216,10 @@ class DatasetCacher:
                                 ):
                                     value = ""  # empty text value
                                 meta[col.lower()] = value
-                        data_dicts.append({"image": nifti_path, "meta_dict": meta})
+                        # Use the configured image key, as for per subject data.
+                        data_dicts.append(
+                            {key_pairs[0][0]: nifti_path, "meta_dict": meta}
+                        )
                     continue
 
                 # save meta data in a meta dictionary
