@@ -15,8 +15,6 @@ valid_dataloader = data.valid_dataloader()
 
 """
 
-from typing import TYPE_CHECKING
-
 from monai.data import DataLoader, Dataset
 from torch.utils.data import WeightedRandomSampler
 
@@ -25,9 +23,6 @@ from qcardia_data.pipeline.dataset_cacher import DatasetCacher
 from qcardia_data.pipeline.label_class_map import build_label_class_maps
 from qcardia_data.pipeline.transforms.compose import build_transform
 from qcardia_data.pipeline.utils import build_dataset_paths, build_sampler_weights
-
-if TYPE_CHECKING:
-    import torch
 
 
 class DataModule:
@@ -59,7 +54,6 @@ class DataModule:
         self.cached_path_key = "cached_path"
         self.config = config
 
-        self.train_sampler_weights: torch.Tensor | None = None
         self.label_class_maps = build_label_class_maps(config)
 
     def setup(self):
@@ -103,10 +97,12 @@ class DataModule:
 
         # Set up weighted sampling.
         columns_of_interest = self.config["dataset"]["train_weighted_sampling_columns"]
-        if not (
+        if (
             isinstance(columns_of_interest, str)
             and columns_of_interest.lower() == "none"
         ):
+            self.train_sampler_weights = None
+        else:
             # Option to balance weighted training sampling by iterative approach aimed
             # at minimizing marginal class imbalance instead of balancing each possible
             # combination of class values.
