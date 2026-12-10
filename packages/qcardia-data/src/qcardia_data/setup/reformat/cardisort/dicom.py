@@ -121,6 +121,11 @@ def _split_dicom_series(
     Returns:
         The DICOM datasets of each series ID. The first part of a split series keeps
         the series ID, and the next parts get "_2", "_3", etc.
+
+    Raises:
+        ValueError: If the ID of a next part is also an original series ID (e.g.
+            "Cine_2" for the second part of "Cine" and a ProtocolName "Cine_2"), which
+            would overwrite that series.
     """
     split_series: dict[str, list[pydicom.FileDataset]] = {}
     for series_id, dicom_datasets in series_to_dicom_datasets.items():
@@ -130,9 +135,16 @@ def _split_dicom_series(
             max_scan_nr_gap,
         )
         for part_idx, part in enumerate(parts):
-            split_series[
-                series_id if part_idx == 0 else f"{series_id}_{part_idx + 1}"
-            ] = part
+            split_id = series_id if part_idx == 0 else f"{series_id}_{part_idx + 1}"
+            # A part of another split series cannot get this ID, thus only the
+            # original series IDs are checked.
+            if part_idx > 0 and split_id in series_to_dicom_datasets:
+                msg = (
+                    f"Split series ID '{split_id}' is also the ID of another series, "
+                    "which would overwrite that series"
+                )
+                raise ValueError(msg)
+            split_series[split_id] = part
     return split_series
 
 
@@ -165,7 +177,8 @@ def _process_dicom_subject(
 
     Raises:
         ValueError: If the DICOM manufacturer of the subject is not Siemens, Philips
-            or GE (see load_dicom_series).
+            or GE (see load_dicom_series), or if a split series ID is also an original
+            series ID (see _split_dicom_series).
     """
     series_to_dicom_datasets = load_dicom_series(subject_folder)
     if series_to_dicom_datasets is None:
