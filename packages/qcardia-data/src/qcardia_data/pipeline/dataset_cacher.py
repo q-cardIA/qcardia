@@ -183,14 +183,6 @@ class DatasetCacher:
             )
 
             per_series = "NiftiPath" in csv_df.columns
-            if per_series:
-                # Integer columns with empty values are read as float. Fill them with
-                # -1 (unknown or unlabeled) and cast them back to int, so class indices
-                # stay integers and are never NaN. Float columns keep NaN.
-                for col in csv_df.select_dtypes("float").columns:
-                    values = csv_df[col].dropna()
-                    if len(values) < len(csv_df) and (values == values.round()).all():
-                        csv_df[col] = csv_df[col].fillna(-1).astype("int64")
 
             for subject_id in subjects_dict[datasubset_name]:
                 if per_series:
