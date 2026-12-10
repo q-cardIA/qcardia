@@ -242,10 +242,11 @@ def reformat_cardisort(
         return
 
     # Incremental reformat: only reformat the subjects that are not in the .csv file.
+    # Read all values as text, so e.g. the SubjectID "NA" stays "NA".
     done_ids = set(
-        pd.read_csv(reformatted_csv, usecols=["SubjectID"], dtype=str)["SubjectID"]  # ty: ignore[no-matching-overload]
-        .dropna()
-        .str.strip()
+        pd.read_csv(  # ty: ignore[no-matching-overload]
+            reformatted_csv, usecols=["SubjectID"], dtype=str, keep_default_na=False
+        )["SubjectID"]
     )
     all_ids = {d.name for sp in source_paths for d in sp.iterdir() if d.is_dir()}
     new_ids = all_ids - done_ids
