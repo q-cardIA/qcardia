@@ -428,17 +428,17 @@ QGraphicsView[role="imageViewport"]:disabled { background-color: @bg1; }
 /* Keys act on the clicked panel, so show which one that is. */
 
 QLabel[role="viewerTitle"] {
-	color: @text_muted;
+	color: @overlay;
 	font-size: @fs_body;
 	font-weight: 600;
 }
 QLabel[role="viewerMeta"] {
-	color: @text_faint;
+	color: @overlay_dim;
 	font-size: @fs_small;
 }
 
 QLabel[role="viewerIndex"] {
-	color: @text_muted;
+	color: @overlay;
 	font-size: @fs_body;
 	font-weight: 600;
 }
