@@ -27,3 +27,14 @@ def test_clock_is_lit_while_synced_and_crossed_when_not(display):
     assert not button.isChecked() and not button.isHidden()  # crossed out, faded, still shown without hover
     display._on_viewer_action(0, "own_frame", 0)
     assert button.isChecked()
+
+
+def test_contour_button_only_for_segmentable_series(display):
+    display.register_series("LGE_SAX", np.zeros((3, 8, 8), np.float32), False, (100.0, 200.0))
+    display.segmentable_series = ("CINE_SAX",)
+    display.set_panel_series(0, "CINE_SAX")
+    display.set_panel_series(1, "LGE_SAX")
+    for i, shown in ((0, True), (1, False)):
+        viewer = display._panels[i].viewer
+        viewer.enterEvent(None)  # hover
+        assert (not viewer._contour_button.isHidden()) is shown
