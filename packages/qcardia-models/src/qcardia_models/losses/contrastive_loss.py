@@ -1,5 +1,7 @@
+from __future__ import annotations
+
 import torch
-import torch.nn as nn
+from torch import nn
 
 
 class NTXentLoss(nn.Module):
@@ -49,7 +51,6 @@ class NTXentLoss(nn.Module):
         Returns:
             torch.Tensor: normalized temperature-scaled cross entropy loss
         """
-
         nr_features = features.shape[0]
 
         # mask to not make features positive pairs with themselves

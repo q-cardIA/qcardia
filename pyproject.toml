@@ -11,6 +11,15 @@ qcardia-models = { workspace = true }
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-cov>=7.1.0", "ruff>=0.6", "ty>=0.0.1a1"]
+docs = [
+    "furo>=2025.12.19",
+    "myst-parser>=5.2.0",
+    "numpy>=1.26.3",
+    "pydicom>=2.4.4",
+    "pyyaml>=6.0.1",
+    "sphinx>=9.0.4",
+    "sphinx-copybutton>=0.5.2",
+]
 
 [tool.pytest.ini_options]
 # Only the tests folders: qcardia_data/setup/test_splits.py holds data-split helpers, not tests.
@@ -40,6 +49,10 @@ skip_empty = true
 target-version = "py311"
 line-length = 88
 indent-width = 4
+
+# Each package's src folder, so that imports between packages sort as first-party.
+src = ["packages/*/src"]
+
 # The six that ruff's own defaults do not already cover.
 extend-exclude = [
     ".ipynb_checkpoints",

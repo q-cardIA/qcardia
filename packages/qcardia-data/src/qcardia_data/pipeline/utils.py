@@ -105,9 +105,9 @@ def build_sampler_weights(
         np.ndarray: weights to equalize the number of samples per class
     """
     cached_dataset_df = read_dataset_csv(cached_dataset_csv_path)
-    assert all(
-        column in cached_dataset_df.columns for column in columns_of_interest
-    ), f"columns of interest {columns_of_interest} not in dataframe columns {cached_dataset_df.columns}"
+    assert all(column in cached_dataset_df.columns for column in columns_of_interest), (
+        f"columns of interest {columns_of_interest} not in dataframe columns {cached_dataset_df.columns}"
+    )
 
     temp_list = []
     for data_subset_path in data_subset_paths:
@@ -136,7 +136,7 @@ def build_sampler_weights(
 
 
 def print_dataset_summary(name: str, nr_files: int, nr_subjects: int) -> None:
-    """print number of cached files and subjects, if any
+    """Print number of cached files and subjects, if any
 
     Args:
         name (str): name of the dataset split

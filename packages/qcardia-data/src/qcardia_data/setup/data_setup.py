@@ -1,7 +1,5 @@
 from pathlib import Path
 
-import yaml
-
 from qcardia_data.setup.reformat import reformat_mm1, reformat_mm2
 from qcardia_data.setup.test_splits import test_subjects_mm1, test_subjects_mm2
 from qcardia_data.utils import data_to_file
@@ -15,7 +13,6 @@ def setup_cine(data_path: Path, overwrite: bool = False) -> None:
         overwrite (bool, optional): Force reformat all datasets, overwriting any
             previous reformatted versions. Defaults to False.
     """
-
     mm1_available = reformat_mm1(data_path, overwrite=overwrite)
     mm2_available = reformat_mm2(data_path, overwrite=overwrite)
 

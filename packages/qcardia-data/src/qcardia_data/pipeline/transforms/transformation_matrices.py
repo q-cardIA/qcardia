@@ -2,7 +2,7 @@ import torch
 
 
 def T_2D_scale(scales):
-    """scaling in x and y direction."""
+    """Scaling in x and y direction."""
     T_scale = torch.tensor(
         [
             [scales[1], 0, 0],
@@ -15,7 +15,7 @@ def T_2D_scale(scales):
 
 
 def T_2D_rotate(angle_deg):
-    """counterclockwise rotation in degrees."""
+    """Counterclockwise rotation in degrees."""
     angle_rad = torch.deg2rad(angle_deg)
     c, s = torch.cos(angle_rad), torch.sin(angle_rad)
     T_rotate = torch.tensor(
@@ -30,7 +30,7 @@ def T_2D_rotate(angle_deg):
 
 
 def T_2D_translate(translations):
-    """translation in x and y direction."""
+    """Translation in x and y direction."""
     T_translate = torch.tensor(
         [
             [1, 0, translations[1]],

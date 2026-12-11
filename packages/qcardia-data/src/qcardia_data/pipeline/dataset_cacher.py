@@ -200,10 +200,10 @@ class DatasetCacher:
         image_keys, label_keys = process_key_pairs(
             self.config["dataset"]["key_pairs"],
             separate_key_pairs=True,
-        )        
+        )
         all_keys = image_keys + label_keys
 
-        meta_only_labels = self.config["dataset"]["meta_only_labels"]  
+        meta_only_labels = self.config["dataset"]["meta_only_labels"]
         dimensionality_keys = image_keys if meta_only_labels else all_keys
         ignore_selected_frames = meta_only_labels or any(
             [label_key is None for label_key in label_keys]

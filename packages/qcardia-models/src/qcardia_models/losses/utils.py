@@ -1,10 +1,9 @@
-"""
-This module contains utility classes and functions for training and evaluating the
+"""This module contains utility classes and functions for training and evaluating the
 models implemented in this package.
 
-Classes: 
+Classes:
 - EarlyStopper: Implements early stopping to prevent overfitting during model
-training. 
+training.
 - MultiScaleLoss: Calculates the loss for a multi-scale UNet model during training.
 
 """

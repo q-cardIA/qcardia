@@ -1,5 +1,4 @@
-"""
-Module for predicting data with a model and summarizing the results.
+"""Module for predicting data with a model and summarizing the results.
 
 Classes:
     - DataPredictor: Predict, save and/or summarize or visualize data for a specific
@@ -29,8 +28,7 @@ from qcardia_data.pipeline.utils import build_dataset_paths
 
 
 class BasePredictor(ABC):
-    """
-    Abstract base class for model specific predictors.
+    """Abstract base class for model specific predictors.
 
     A new predictor class should be created (inheriting from this base class) for each
     model type, overriding the abstract methods to handle forward passes and requiered
@@ -43,9 +41,8 @@ class BasePredictor(ABC):
     """
 
     def __init__(self, config: dict, name: str):
-        """
-        Args:
-            config (dict): config dictionary that contains all hyperparameters/settings
+        """Args:
+        config (dict): config dictionary that contains all hyperparameters/settings
         """
         super().__init__()
         self.config = config

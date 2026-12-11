@@ -3,9 +3,9 @@ from pathlib import Path
 
 import torch
 import yaml
-from qcardia_data import DataModule
 from tqdm import tqdm
 
+from qcardia_data import DataModule
 from qcardia_models.losses import DiceCELoss
 from qcardia_models.models import UNet2d
 from qcardia_models.utils import seed_everything

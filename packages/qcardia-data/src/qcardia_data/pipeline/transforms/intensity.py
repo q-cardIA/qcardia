@@ -45,7 +45,8 @@ class StandardizeIntensityd(MapTransform):
 class NormalizeIntensityd(MapTransform):
     """Normalize input based on a saved min and max value (from original uncropped 4D/3D
     image), or the min and max value of the input data. Also updates the min and max
-    intensity values in the meta_dict accordingly."""
+    intensity values in the meta_dict accordingly.
+    """
 
     def __init__(
         self,
@@ -101,7 +102,8 @@ class NormalizeIntensityd(MapTransform):
 
 class ClampIntensityd(MapTransform):
     """Clamp the intensity of input data based on a saved min and max value (from
-    original uncropped 4D/3D image), or a specified min and max value."""
+    original uncropped 4D/3D image), or a specified min and max value.
+    """
 
     def __init__(
         self,

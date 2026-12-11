@@ -51,8 +51,8 @@ def _reformat_mm1(
         if ed_idx != csv_df.iloc[idx]["ED"] or es_idx != csv_df.iloc[idx]["ES"]:
             tqdm.write(
                 f"Recalculated time frames for subject {subject_name}:"
-                + f' ED: {csv_df.iloc[idx]["ED"]} -> {ed_idx}'
-                + f', ES: {csv_df.iloc[idx]["ES"]} -> {es_idx}'
+                + f" ED: {csv_df.iloc[idx]['ED']} -> {ed_idx}"
+                + f", ES: {csv_df.iloc[idx]['ES']} -> {es_idx}"
             )
             csv_df.loc[csv_df["External code"] == subject_name, "ED"] = ed_idx
             csv_df.loc[csv_df["External code"] == subject_name, "ES"] = es_idx
