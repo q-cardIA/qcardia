@@ -8,11 +8,13 @@ from monai.transforms import (
     RandShiftIntensityd,
 )
 
+from qcardia_data.pipeline.label_class_map import build_label_class_maps
 from qcardia_data.pipeline.transforms import (
     BuildImageMetaDatad,
     ClampIntensityd,
     CopySamplesd,
     LoadCachedDatad,
+    MapLabelClassd,
     NormalizeIntensityd,
     PredictionResample3Dd,
     RandChangeSeedd,
@@ -45,8 +47,11 @@ def build_transform(
         NotImplementedError: not all dimensionality options are implemented, for now
             only 2D is possible for default training behaviour.
             Also raised if a preprocessing step in the config is not implemented.
+        TypeError: If a label in the label_class_mapping option contains a string.
         ValueError: If the rand_remove_channels preprocessing step uses
             min_nr_channels "nr_channels" without a select_channels preprocessing step.
+            Also raised if a label in the label_class_mapping option contains an
+            original class more than once.
 
     Returns:
         monai.transforms.compose.Compose: composed transform to apply all specified
@@ -329,4 +334,15 @@ def build_transform(
                 to_onehot=config["data"]["to_one_hot"]["nr_classes"],
             ),
         )
+
+    label_class_maps = build_label_class_maps(config)
+    if label_class_maps is not None:
+        transform_list.append(
+            MapLabelClassd(
+                label_class_maps,
+                allow_missing_keys=True,
+                save_unmapped=True,
+            ),
+        )
+
     return Compose(transform_list)

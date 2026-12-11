@@ -20,6 +20,7 @@ from torch.utils.data import WeightedRandomSampler
 
 from qcardia_data.pipeline.data_split import split_data_from_config
 from qcardia_data.pipeline.dataset_cacher import DatasetCacher
+from qcardia_data.pipeline.label_class_map import build_label_class_maps
 from qcardia_data.pipeline.transforms.compose import build_transform
 from qcardia_data.pipeline.utils import build_dataset_paths, build_sampler_weights
 
@@ -32,6 +33,8 @@ class DataModule:
     - data_split (dict): dictionary containing the subject split of the data into train,
         valid, and test, seperated by data subset.
     - data_cacher (DatasetCacher): a DatasetCacher object that handles data caching.
+    - label_class_maps (dict | None): the label class map of each label, with the
+        label names as keys, or None without the label_class_mapping config option.
 
     Methods:
     - train_dataloader(): Build a monai DataLoader object for the training dataset.
@@ -50,6 +53,8 @@ class DataModule:
 
         self.cached_path_key = "cached_path"
         self.config = config
+
+        self.label_class_maps = build_label_class_maps(config)
 
     def setup(self):
         """Setup the data module by caching the dataset and building the transforms and
@@ -83,6 +88,13 @@ class DataModule:
             self.data_split,
             print_summary=print_summary,
         )
+
+        # Print the label class map of each label at verbosity level 2 and higher.
+        verbosity = self.config["general"]["verbosity"]
+        if self.label_class_maps is not None and verbosity > 1:
+            for label_name, label_class_map in self.label_class_maps.items():
+                print(f"  {label_name}: {label_class_map}")
+
         columns_of_interest = self.config["dataset"]["train_weighted_sampling_columns"]
         if (
             isinstance(columns_of_interest, str)
