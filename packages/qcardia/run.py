@@ -73,7 +73,13 @@ for patient in patient_list[:]:
             primary_dirs[dirs[0]] = class_label
             continue
 
-        candidates = [summarize_sequence_dir(d, load_series_datasets(d)) for d in dirs]
+        loaded = [(d, load_series_datasets(d)) for d in dirs]
+        # A directory can hold no instance the classifier may see (see
+        # SKIPPED_IMAGE_TYPE_VALUES). It cannot be summarized, so it is no
+        # candidate, and the others are still offered.
+        candidates = [summarize_sequence_dir(d, ds) for d, ds in loaded if ds]
+        if not candidates:
+            continue
         result = disambiguate_duplicates(class_label, candidates)
         # for assessment in result["assessments"]:
         #     print(

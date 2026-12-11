@@ -189,8 +189,39 @@ def group_sequence_dirs(sequence_dirs: list[Path]) -> list[list[Path]]:
 SECONDARY_CAPTURE_SOP_CLASS_PREFIX = "1.2.840.10008.5.1.4.1.1.7"
 
 
+# ImageType values that mark an image the classifier must not see. An R1 image
+# holds pixels converted from signal intensity to R1. A SEG image is a
+# segmentation of an acquisition rather than an acquired image. The reformat
+# that builds the training data drops both by the same tag, so the classifier
+# never saw one while it was trained. Each value is matched exactly, so a value
+# that merely contains one of them is kept.
+SKIPPED_IMAGE_TYPE_VALUES = {"R1", "SEG"}
+
+
+def _is_skipped_image(ds: pydicom.Dataset) -> bool:
+    """Whether an instance is one to leave out of a series.
+
+    A Secondary Capture instance is a scanner screenshot rather than an acquired
+    image. The rest are marked by their ImageType, see
+    SKIPPED_IMAGE_TYPE_VALUES.
+    """
+    if str(getattr(ds, "SOPClassUID", "")).startswith(SECONDARY_CAPTURE_SOP_CLASS_PREFIX):
+        return True
+    image_type = getattr(ds, "ImageType", []) or []
+    if isinstance(image_type, str):
+        image_type = [image_type]
+    return bool(
+        SKIPPED_IMAGE_TYPE_VALUES & {str(value).strip().upper() for value in image_type}
+    )
+
+
 def load_series_datasets(sequence_dir: Path) -> list[pydicom.Dataset]:
-    """All DICOM datasets in a sequence directory, ordered by InstanceNumber."""
+    """Load the DICOM datasets of a sequence directory, ordered by InstanceNumber.
+
+    Instances that the classifier must not see are left out, see
+    _is_skipped_image. A directory holding only those gives an empty list, and
+    classify_sequence_dir then returns None for it.
+    """
     files = [
         f
         for f in sequence_dir.rglob("*")
@@ -202,7 +233,7 @@ def load_series_datasets(sequence_dir: Path) -> list[pydicom.Dataset]:
             ds = pydicom.dcmread(f)
         except Exception:
             continue
-        if str(getattr(ds, "SOPClassUID", "")).startswith(SECONDARY_CAPTURE_SOP_CLASS_PREFIX):
+        if _is_skipped_image(ds):
             continue
         datasets.append(ds)
 
