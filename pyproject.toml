@@ -49,6 +49,9 @@ extend-exclude = [
 [tool.ruff.lint]
 select = [  # Enforce=conventions, Detect=identify issues, Prefer=recommend alternatives
     "D",     # pydocstyle: Enforce consistent docstring conventions and formatting
+    # D401 and D404 are added to the google convention, see [tool.ruff.lint.pydocstyle]
+    "D401",  # pydocstyle: Enforce imperative mood in function/method summary line
+    "D404",  # pydocstyle: Enforce a summary line that does not start with "This"
     "E",     # pycodestyle: Enforce consistent code style and statement layout
     "F",     # Pyflakes: Detect undefined names, unused imports, and common code errors
     "I",     # isort: Enforce import sorting and grouping
@@ -97,6 +100,9 @@ unfixable = []
 dummy-variable-rgx = "^(_+|(_+[\\p{XID_Continue}]*[\\p{XID_Continue}--_]+?))$"
 
 [tool.ruff.lint.pydocstyle]
+# The google convention turns off D401 and D404. The Google style guide allows the
+# descriptive and the imperative mood, but asks for one mood in a file. Ruff can only
+# check the imperative mood, so D401 and D404 are selected above.
 convention = "google"
 
 [tool.ruff.lint.pep8-naming]
