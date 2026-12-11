@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from qcardia_app.model import dicom_model  # noqa: E402
+from qcardia_viewer.model import dicom_model  # noqa: E402
 
 
 def _model():
