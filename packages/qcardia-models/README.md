@@ -11,7 +11,7 @@ A PyTorch based library to build and handle medical imaging model pipelines. Can
 #### Environment and PyTorch
 It is recommended to make a new environment (tested for Python 3.11.9) and first installing PyTorch and checking GPU availability. It is recommended to install the PyTorch version the package was tested for ([PyTorch 2.3.1](https://pytorch.org/get-started/previous-versions/#v231)), which should limit warnings or unexpected behaviours. Alternatively, installation instructions for the latest stable PyTorch version can also be found in [their "get started" guide](https://pytorch.org/get-started/locally/).
 
-#### Stable version of `qcardia-models`
+#### Latest version of `qcardia-models`
 Install from GitHub using pip to get the latest version:
 ```
 pip install "git+https://github.com/q-cardIA/qcardia#subdirectory=packages/qcardia-models"
