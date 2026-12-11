@@ -17,13 +17,6 @@ Install from GitHub using pip to get the latest version:
 pip install "git+https://github.com/q-cardIA/qcardia#subdirectory=packages/qcardia-models"
 ```
 
-Or if you want a specific version, include the release version in the link, e.g.:
-```
-pip install "git+https://github.com/q-cardIA/qcardia@v0.1.0#subdirectory=packages/qcardia-models"
-```
-
-Available versions can be found in the [releases tab](https://github.com/q-cardIA/qcardia/releases), where the release [tags](https://github.com/q-cardIA/qcardia/tags) are used in the install command.
-
 #### Editable version of `qcardia-models`
 You can install a local copy in `editable` mode to make changes to the package that instantly get reflected in your environment. After getting a local copy (download/clone/fork), install using:
 ```

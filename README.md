@@ -51,20 +51,23 @@ user-interface dependency.
 
 ## Installation
 
-Install a single package from a release tag:
+Install a single package from the main branch:
 
 ```bash
-pip install "git+https://github.com/q-cardIA/qcardia@v0.1.0#subdirectory=packages/qcardia-data"
+pip install "git+https://github.com/q-cardIA/qcardia#subdirectory=packages/qcardia-data"
 ```
 
-Replace the subdirectory to install a different package. Available tags are listed
-in the [releases tab](https://github.com/q-cardIA/qcardia/releases).
+Replace the subdirectory to install a different package.
 
-Most users need only `qcardia`, which pulls the libraries it depends on:
+The packages are not on PyPI, so pip cannot resolve `qcardia`'s dependencies by
+name. Install all three in one command:
 
 ```bash
-pip install "git+https://github.com/q-cardIA/qcardia@v0.1.0#subdirectory=packages/qcardia"
+pip install "git+https://github.com/q-cardIA/qcardia#subdirectory=packages/qcardia-data" "git+https://github.com/q-cardIA/qcardia#subdirectory=packages/qcardia-models" "git+https://github.com/q-cardIA/qcardia#subdirectory=packages/qcardia"
 ```
+
+`uv pip install` resolves `qcardia` on its own, because it reads the workspace
+sources in the root `pyproject.toml`.
 
 ### Development install
 
