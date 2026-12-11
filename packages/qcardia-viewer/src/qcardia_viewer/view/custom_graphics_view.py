@@ -211,12 +211,14 @@ class CustomQGraphicsView(QGraphicsView):
         for button in (self._link_button, self._time_button):  # visible, faded, while off the default
             button.setGraphicsEffect(QGraphicsOpacityEffect(button))
         self._has_frames = False
+        self._can_segment = False
         self._contour_button.setChecked(True)
         self.__show_toggles(False)
 
-    def set_panel_toggles(self, linked: bool, contours: bool, own_frame: bool | None = None):
+    def set_panel_toggles(self, linked: bool, contours: bool, own_frame: bool | None = None, segmentable: bool = True):
         """own_frame None: the series has no frames, so no clock. The clock is lit while the panel follows the
-        others' frame."""
+        others' frame. segmentable False: the series cannot have contours, so no contour button."""
+        self._can_segment = segmentable
         self._link_button.setChecked(linked)
         self._contour_button.setChecked(contours)
         self._has_frames = own_frame is not None
@@ -224,7 +226,7 @@ class CustomQGraphicsView(QGraphicsView):
         self.__show_toggles(self.underMouse())
 
     def __show_toggles(self, hover: bool):
-        self._contour_button.setVisible(hover)
+        self._contour_button.setVisible(hover and self._can_segment)
         self._link_button.setVisible(hover or not self._link_button.isChecked())
         self._time_button.setVisible(self._has_frames and (hover or not self._time_button.isChecked()))
         for button in (self._link_button, self._time_button):

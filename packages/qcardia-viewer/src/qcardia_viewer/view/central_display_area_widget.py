@@ -96,6 +96,7 @@ class CentralDisplayAreaWidget(QWidget):
         self._is_temporal: dict[str, bool] = {}
         self._geometries: dict[str, VolumeGeometry] = {}
         self._segmentations: dict[str, np.ndarray] = {}
+        self.segmentable_series: tuple[str, ...] = ()  # the series a model can segment, set by DICOMController
 
         # Per-panel state — grows/shrinks with the grid
         self._panel_series_key: list[str | None] = []
@@ -1047,7 +1048,12 @@ class CentralDisplayAreaWidget(QWidget):
         # Lit only while contours show: a series without a segmentation has none to show.
         own = bool(self._panel_time[panel_idx]) if self._panel_time_axis(panel_idx) else None
         self._panels[panel_idx].viewer.set_panel_toggles(self._panel_linked[panel_idx],
-                                                        self._shows_segmentation(panel_idx), own)
+                                                        self._shows_segmentation(panel_idx), own,
+                                                        self._can_segment(panel_idx))
+
+    def _can_segment(self, panel_idx: int) -> bool:
+        key = self._panel_series_key[panel_idx]
+        return key in self._segmentations or key in self.segmentable_series
 
     # ── Viewer input ─────────────────────────────────────────────────────
 
