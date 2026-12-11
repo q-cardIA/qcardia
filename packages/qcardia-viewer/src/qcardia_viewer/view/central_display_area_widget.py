@@ -122,6 +122,7 @@ class CentralDisplayAreaWidget(QWidget):
         self._time_index: dict[str, int] = {}
         self._time_axis = CINE_TIME_AXIS
         self._selected: int | None = None  # the panel last used, see _show_selected
+        self.keep_time_axis = lambda: False  # true while playing: selecting a panel leaves the slider's axis
         self._focused: int | None = None  # the panel that fills the area, see toggle_focus
 
         # Live panel widgets (rebuilt by set_grid_size)
@@ -803,7 +804,8 @@ class CentralDisplayAreaWidget(QWidget):
         self._selected = panel_idx
         for i, panel in enumerate(self._panels):
             panel.viewer.set_selected(i == panel_idx)
-        self._set_time_axis(self._panel_time_axis(panel_idx) or CINE_TIME_AXIS)
+        if not self.keep_time_axis():  # playback stops only when the user stops it
+            self._set_time_axis(self._panel_time_axis(panel_idx) or CINE_TIME_AXIS)
         self._show_selected()
         self._show_crosshairs()
 

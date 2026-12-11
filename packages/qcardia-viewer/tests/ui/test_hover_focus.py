@@ -43,3 +43,23 @@ def test_hover_keeps_a_text_field_focused(window):
     window.text.setFocus()
     _hover(window.panel)
     assert window.text.hasFocus()
+
+
+def test_selecting_another_panel_keeps_the_playing_time_axis():
+    import numpy as np
+    from qcardia_viewer.view.central_display_area_widget import CentralDisplayAreaWidget
+
+    display = CentralDisplayAreaWidget(QWidget())
+    display.set_grid_size(1, 2)
+    for i, key in enumerate(("CINE_A", "CINE_B")):
+        display.register_series(key, np.zeros((4, 1, 8, 8), np.float32), True, (100.0, 200.0))
+        display.set_panel_series(i, key)
+    display.hold_frame([1], 2)  # panel 1 shows its own frame, with its own time axis
+    changed = []
+    display.time_axis_changed.connect(lambda *args: changed.append(args))
+    display.keep_time_axis = lambda: True  # playing
+    display._select_time_axis(1)
+    assert changed == []
+    display.keep_time_axis = lambda: False
+    display._select_time_axis(1)
+    assert changed
