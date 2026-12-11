@@ -66,6 +66,11 @@ def _draw_clock(painter):  # a clock face at ten past
     painter.drawLine(QPointF(16, 16), QPointF(22, 19))
 
 
+def _draw_clock_off(painter):  # the clock with a slash across it: not in sync
+    _draw_clock(painter)
+    painter.drawLine(QPointF(6, 26), QPointF(26, 6))
+
+
 def _draw_contours(painter):  # short-axis cine segmentation: thick LV ring, RV crescent at the upper left
     rv = QPainterPath(QPointF(23.6, 10.0))  # LV at 70 degrees
     rv.cubicTo(QPointF(12, -4), QPointF(-4, 11), QPointF(13.6, 24.3))  # to 220 degrees
@@ -174,7 +179,7 @@ class CustomQGraphicsView(QGraphicsView):
             item.setPen(self.__pens["stack", 2 if current else 1])
         off, on = theme.color("text_muted").name(), theme.color("accent").name()
         for button, draw in self._toggle_draws:
-            button.setIcon(_icon(draw, off, on, _draw_unlink if draw is _draw_link else None))
+            button.setIcon(_icon(draw, off, on, {_draw_link: _draw_unlink, _draw_clock: _draw_clock_off}.get(draw)))
 
     def __set_stylesheets(self):
         self.setProperty("role", "imageViewport")
@@ -188,8 +193,8 @@ class CustomQGraphicsView(QGraphicsView):
         buttons = []
         for action, tip, draw in (("link", "Link zoom, pan and scrolling with the other linked panels of this view (SAX, 4CH, ...)",
                                    _draw_link),
-                                  ("own_frame", "Own time frame: the others play and scroll without this panel; select it "
-                                   "to scrub it alone (e.g. ED next to ES)", _draw_clock),
+                                  ("own_frame", "Time synced with the other panels of this view (playing and scrolling). Click to give "
+                                   "this panel its own frame, e.g. ED next to ES", _draw_clock),
                                   ("contours", "Show contours in this panel", _draw_contours)):
             button = QToolButton(self)
             button.setCheckable(True)
@@ -210,17 +215,18 @@ class CustomQGraphicsView(QGraphicsView):
         self.__show_toggles(False)
 
     def set_panel_toggles(self, linked: bool, contours: bool, own_frame: bool | None = None):
-        """own_frame None: the series has no frames, so no clock."""
+        """own_frame None: the series has no frames, so no clock. The clock is lit while the panel follows the
+        others' frame."""
         self._link_button.setChecked(linked)
         self._contour_button.setChecked(contours)
         self._has_frames = own_frame is not None
-        self._time_button.setChecked(bool(own_frame))
+        self._time_button.setChecked(not own_frame)
         self.__show_toggles(self.underMouse())
 
     def __show_toggles(self, hover: bool):
         self._contour_button.setVisible(hover)
         self._link_button.setVisible(hover or not self._link_button.isChecked())
-        self._time_button.setVisible(self._has_frames and (hover or self._time_button.isChecked()))
+        self._time_button.setVisible(self._has_frames and (hover or not self._time_button.isChecked()))
         for button in (self._link_button, self._time_button):
             button.graphicsEffect().setOpacity(1.0 if hover else 0.45)
         self.__position_toggles()
