@@ -447,6 +447,9 @@ def _save_series_nifti(
     #    expected maximum value and the clearly wrong value of 10000.
     # 3) all values are (almost) the same, e.g. an all-black slice without information.
     #    This is a standard deviation below 1e-4 (0.0 plus a tolerance).
+    # 4) a value is NaN or infinite. This can occur only for float values, e.g. in an
+    #    NPZ file. The int16 cast of an NPZ series would change these values to
+    #    incorrect integers.
     valid_slices = remove_invalid_image_slices(
         slices, min_intensity=0.0, max_intensity=7000.0, min_std=1e-4
     )

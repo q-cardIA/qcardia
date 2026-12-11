@@ -519,10 +519,10 @@ def remove_invalid_image_slices(
     max_intensity: float,
     min_std: float,
 ) -> list[np.ndarray]:
-    """Remove image slices with out of range intensity values or standard deviation.
+    """Remove image slices with invalid intensity values or standard deviation.
 
-    A slice is invalid if a value is below min_intensity or above max_intensity, or if
-    the standard deviation of its values is below min_std.
+    A slice is invalid if a value is NaN or infinite, below min_intensity or above
+    max_intensity, or if the standard deviation of its values is below min_std.
 
     Args:
         image_slices: The image slices to check.
@@ -536,6 +536,8 @@ def remove_invalid_image_slices(
     """
     valid_image_slices: list[np.ndarray] = []
     for image_slice in image_slices:
+        if not np.isfinite(image_slice).all():
+            continue
         if np.min(image_slice) < min_intensity:
             continue
         if np.max(image_slice) > max_intensity:
