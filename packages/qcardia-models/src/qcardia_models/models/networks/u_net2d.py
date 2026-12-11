@@ -1,14 +1,21 @@
-"""A module containing a 2D U-Net implementation for image segmentation.
+"""2D U-Net for image segmentation.
 
-The U-Net architecture consists of an encoder and a decoder, with skip connections
-between corresponding encoder and decoder layers. The encoder consists of a series of
-convolutional blocks with max pooling, while the decoder consists of a series of
-transposed convolutional blocks with concatenation of the corresponding encoder
-features and upsampling.
+The encoder is a series of convolutional blocks, where each block after the first halves
+the resolution with a stride-2 convolution. The decoder upsamples with transposed
+convolutions, adds skip connections by concatenating the encoder features of the same
+resolution, and applies a convolutional block. The decoder can output logits at multiple
+resolutions for deep supervision.
 
-Classes:
-- UNet: A representation for a 2D U-Net.
+Typical usage example::
 
+  model = UNet2d(
+      nr_input_channels=1,
+      channels_list=[32, 64, 128, 256, 512],
+      nr_output_classes=4,
+      nr_output_scales=-1,
+  )
+  outputs = model(images)  # list of logits, highest resolution first
+  model.set_encoder_requires_grad(False)  # freeze the encoder for finetuning
 """
 
 import torch
@@ -18,17 +25,11 @@ from qcardia_models.models.building_blocks import Decoder, Encoder
 
 
 class UNet2d(nn.Module):
-    """A representation for a 2D U-Net.
+    """2D U-Net with segmentation outputs at one or more resolutions.
 
-    Args:
-    - nr_input_channels (int): The number of channels of the input image.
-    - channels_list (list[int]): A list holding the number of channels for each block,
-        output encoder/input decoder.
-    - nr_output_classes (int): The number of output classes of the segmentation.
-    - nr_output_scales (int): The number of output scales to use. Defaults to 1.
-
-    Methods:
-    - forward(x): Performs the forward pass of the U-Net.
+    Attributes:
+        encoder: The encoder module.
+        decoder: The decoder module.
     """
 
     def __init__(
@@ -38,32 +39,46 @@ class UNet2d(nn.Module):
         nr_output_classes: int,
         nr_output_scales: int = 1,
     ) -> None:
+        """Initialize the U-Net.
+
+        Args:
+            nr_input_channels: The number of channels of the input image.
+            channels_list: The number of output channels of each encoder block, from the
+                highest to the lowest resolution. The decoder uses the same numbers in
+                reverse order.
+            nr_output_classes: The number of output classes of the segmentation.
+            nr_output_scales: The number of output resolutions, starting at the highest
+                resolution, at most len(channels_list). 0 gives all resolutions, and a
+                negative value -n gives all resolutions except the n lowest, with a
+                minimum of 1. Defaults to 1.
+        """
         super().__init__()
         self.encoder = Encoder(nr_input_channels, channels_list)
         self.decoder = Decoder(channels_list[::-1], nr_output_classes, nr_output_scales)
 
     def forward(self, x: torch.Tensor) -> list[torch.Tensor]:
-        """Performs the forward pass of the U-Net.
+        """Calculate the segmentation logits of the input images.
 
         Args:
-            x (Tensor): The input to the U-Net (image).
+            x: The input images, shape (N, nr_input_channels, H, W), with H and W
+                divisible by 2^(len(channels_list) - 1).
 
         Returns:
-            list[Tensor]: The output of the U-Net, the logits of the predicted mask.
-
+            The logits at each output resolution, highest resolution first. Output k has
+            shape (N, nr_output_classes, H / 2^k, W / 2^k).
         """
-        # reverse order to match upsampling order
+        # The decoder expects the encoder features with the lowest resolution first.
         encoder_features = self.encoder(x)[::-1]
         decoder_outputs = self.decoder(encoder_features[0], encoder_features[1:])
         return decoder_outputs
 
     def set_encoder_requires_grad(self, requires_grad: bool) -> None:
-        """Sets requires_grad for all encoder parameters.
+        """Set requires_grad of all encoder parameters.
 
-        Can be used to freeze/unfreeze the encoder during training.
+        Use it to freeze or unfreeze the encoder during training.
 
         Args:
-            requires_grad (bool): value to set requires_grad to
+            requires_grad: The value to set requires_grad to.
         """
         for param in self.encoder.parameters():
             param.requires_grad = requires_grad
