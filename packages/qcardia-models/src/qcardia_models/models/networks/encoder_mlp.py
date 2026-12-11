@@ -1,7 +1,8 @@
-"""2D U-Net encoder with a multilayer perceptron projection head for pretraining.
+"""2D U-Net encoder with an MLP head, for pretraining and for classification.
 
-The encoder is pretrained with a contrastive loss, for example NTXentLoss, for use in
-UNet2d.
+EncoderMLP2d is pretrained with a contrastive loss, for example NTXentLoss, for use in
+UNet2d. EncoderMLP2dClassifier adds one or more linear classification heads to an
+EncoderMLP2d backbone.
 
 Typical usage example::
 
@@ -12,6 +13,14 @@ Typical usage example::
   )
   features = model(images)  # shape (N, 512)
   loss = NTXentLoss()(features, labels)
+
+  classifier = EncoderMLP2dClassifier(
+      nr_input_channels=1,
+      encoder_channels_list=[32, 64, 128, 256, 512],
+      mlp_channels_list=[512, 512, 512],
+      nr_head_classes=[10, 4],
+  )
+  first_logits, second_logits = classifier(images)  # shapes (N, 10) and (N, 4)
 """
 
 from collections.abc import Sequence
@@ -73,3 +82,83 @@ class EncoderMLP2d(nn.Module):
         pooled_features = self.pooling(encoder_features)  # global average pooling
         flat_features = torch.flatten(pooled_features, start_dim=1)  # flatten features
         return self.mlp(flat_features)
+
+
+class EncoderMLP2dClassifier(nn.Module):
+    """EncoderMLP2d backbone with one or more separate linear classification heads.
+
+    All classification heads get the same feature vectors from the backbone.
+
+    Attributes:
+        backbone: The EncoderMLP2d module that calculates the feature vectors.
+        return_list: True if forward returns a list of logits tensors, also for one
+            head. False if nr_head_classes is an int, then forward returns one tensor.
+        classification_heads: The linear classification heads, one for each value of
+            nr_head_classes.
+    """
+
+    def __init__(
+        self,
+        nr_input_channels: int,
+        encoder_channels_list: Sequence[int],
+        mlp_channels_list: Sequence[int],
+        nr_head_classes: int | Sequence[int],
+        mlp_relu_slope: float = 0.0,
+    ) -> None:
+        """Initialize the backbone and the classification heads.
+
+        Args:
+            nr_input_channels: The number of channels of the input image.
+            encoder_channels_list: The number of output channels of each encoder block.
+            mlp_channels_list: The output size of each MLP layer. The last value is the
+                size of the feature vector that goes into the classification heads.
+            nr_head_classes: The number of classes of the one classification head, or
+                a sequence with the number of classes of each classification head. With
+                a sequence, forward returns a list, also if it has only one value.
+            mlp_relu_slope: The negative slope of the Leaky ReLU activations between the
+                MLP layers. Defaults to 0.0, which is a standard ReLU.
+        """
+        super().__init__()
+        self.backbone = EncoderMLP2d(
+            nr_input_channels=nr_input_channels,
+            encoder_channels_list=encoder_channels_list,
+            mlp_channels_list=mlp_channels_list,
+            mlp_relu_slope=mlp_relu_slope,
+        )
+
+        self.return_list = not isinstance(nr_head_classes, int)
+
+        # Repeat isinstance so that type checkers narrow nr_head_classes. They cannot
+        # narrow it with the return_list attribute.
+        if isinstance(nr_head_classes, int):
+            nr_head_classes = [nr_head_classes]
+
+        self.classification_heads = nn.ModuleList(
+            [
+                nn.Linear(mlp_channels_list[-1], nr_classes)
+                for nr_classes in nr_head_classes
+            ]
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor | list[torch.Tensor]:
+        """Get the logits of each classification head for a batch of images.
+
+        Args:
+            x: The input images, shape (N, nr_input_channels, H, W).
+
+        Returns:
+            The logits, shape (N, nr_classes), if nr_head_classes is an int. If
+            nr_head_classes is a sequence, a list with one such tensor for each
+            classification head.
+        """
+        features = self.backbone(x)
+
+        logits = [
+            classification_head(features)
+            for classification_head in self.classification_heads
+        ]
+
+        if self.return_list:
+            return logits
+
+        return logits[0]
