@@ -131,6 +131,7 @@ class MainWindow(QMainWindow):
     reclassify_requested_signal = Signal(object, str)
     zoom_requested = Signal(str)  # "roi", "fill" or "fit", in every panel
     contours_requested = Signal(bool)  # contours on or off in every panel
+    linking_requested = Signal(str, bool)  # ("slices"|"time", linked) for every panel
     window_requested = Signal(str)  # "null_myocardium" (LGE_SAX) or "reset" (every series)
     phase_requested = Signal(str)  # "ED" or "ES"
     panels_moved = Signal(object)  # see CentralDisplayAreaWidget.panels_moved
@@ -142,7 +143,7 @@ class MainWindow(QMainWindow):
         icon = load_app_icon()
         if icon is not None:
             self.setWindowIcon(icon)
-        self.segmentable_series: tuple[str, ...] = ()  # set by DICOMController
+        self._segmentable_series: tuple[str, ...] = ()  # set by DICOMController
         self._default_dock_state = None  # set while a session's docks exist
         self._dock_title_bars: dict[QDockWidget, tuple[QWidget, QWidget]] = {}
         self._edge_drag = None
@@ -174,12 +175,23 @@ class MainWindow(QMainWindow):
         self.welcome_widget.transition_signal.connect(self._start_session)
         self.setWindowState(Qt.WindowMaximized)
 
+    @property
+    def segmentable_series(self) -> tuple[str, ...]:
+        return self._segmentable_series
+
+    @segmentable_series.setter
+    def segmentable_series(self, series: tuple[str, ...]):
+        self._segmentable_series = series
+        if hasattr(self, "display_area_widget"):  # built with each session
+            self.display_area_widget.segmentable_series = series
+
     def build_analysis_interface(self):
         self.sidebar = SidebarWidget(self)
         self.sidebar.load_patient_requested.connect(self.on_load_patient_clicked)
         self.sidebar.preset_requested.connect(self.preset_requested_signal.emit)
 
         self.display_area_widget = CentralDisplayAreaWidget(self)
+        self.display_area_widget.segmentable_series = self._segmentable_series  # panels show a contour button for these
         self.loading_overlay = LoadingOverlay(self.display_area_widget)
         self.series_browser_widget = SeriesBrowserWidget(self)
         self.series_browser_widget.reclassify_requested.connect(
@@ -480,6 +492,17 @@ class MainWindow(QMainWindow):
         self.contours_menu = view_menu.addMenu("&Contours")
         self.contours_menu.addAction("&Show in All Panels", lambda: self.contours_requested.emit(True))
         self.contours_menu.addAction("&Hide in All Panels", lambda: self.contours_requested.emit(False))
+        self.linking_menu = view_menu.addMenu("&Linking")
+        for kind, on, text, tip in (
+                ("slices", True, "&Link All Panels", "Link zoom, pan and slice scrolling in every panel"),
+                ("slices", False, "&Unlink All Panels", "Scroll, zoom and pan every panel on its own"),
+                ("time", True, "&Sync Time in All Panels", "Every panel follows the frame of its series again"),
+                ("time", False, "U&nsync Time in All Panels", "Every panel keeps its own frame")):
+            if kind == "time" and on:
+                self.linking_menu.addSeparator()
+            action = self.linking_menu.addAction(text, lambda k=kind, o=on: self.linking_requested.emit(k, o))
+            action.setStatusTip(tip)
+            action.setToolTip(tip)
         self.window_menu = view_menu.addMenu("&Window")
         self.window_menu.addAction("&Null Myocardium (LGE)", lambda: self.window_requested.emit("null_myocardium"))
         self.window_menu.addAction("&Reset All Windows", lambda: self.window_requested.emit("reset"))

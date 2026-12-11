@@ -96,6 +96,7 @@ class CentralDisplayAreaWidget(QWidget):
         self._is_temporal: dict[str, bool] = {}
         self._geometries: dict[str, VolumeGeometry] = {}
         self._segmentations: dict[str, np.ndarray] = {}
+        self.segmentable_series: tuple[str, ...] = ()  # the series a model can segment, set by DICOMController
 
         # Per-panel state — grows/shrinks with the grid
         self._panel_series_key: list[str | None] = []
@@ -576,11 +577,19 @@ class CentralDisplayAreaWidget(QWidget):
                 self._panel_window[i] = window
                 self._update_panel(i, contours=False)
             return
-        self._windows[series_key] = window
+        keys = self._sequence(series_key)
+        for key in keys:
+            self._windows[key] = window
         for i in range(self.n_panels):
-            if self._panel_series_key[i] == series_key:
+            if self._panel_series_key[i] in keys:
                 self._panel_window[i] = None
-        self._refresh_images(series_key)
+        for key in keys:
+            self._refresh_images(key)
+
+    def _sequence(self, series_key: str) -> list[str]:
+        """The series of one sequence, which share a window: CINE_SAX with CINE_2CH, CINE_3CH, ..."""
+        sequence = series_key.rsplit("_", 1)[0]
+        return [key for key in self._windows if key.rsplit("_", 1)[0] == sequence]
 
     def _narrowest_width(self, series_key: str) -> float:
         return self._default_windows[series_key][1] / 100
@@ -617,6 +626,29 @@ class CentralDisplayAreaWidget(QWidget):
         for i in range(self.n_panels):
             if self._panel_time[i] and self._panel_time[i].partition("#")[0] == axis:
                 self._release_frame(i)
+        self._show_cine_time_if_unseen()
+
+    def set_all_linked(self, linked: bool):
+        """Link or unlink the zoom, pan and slice scrolling of every panel."""
+        for i in range(self.n_panels):
+            if self._panel_series_key[i]:
+                self._panel_linked[i] = linked
+                self._sync_toggles(i)
+        if linked:
+            for i in range(self.n_panels):
+                if self._panel_series_key[i]:
+                    self._panels[i].viewer.set_view(self._view_of(i))
+
+    def set_all_time_synced(self, synced: bool):
+        """Every panel follows the frame of its series again, or keeps the frame it shows as its own."""
+        for i in range(self.n_panels):
+            axis = self._panel_time_axis(i)
+            if axis is None:
+                continue
+            if synced and self._panel_time[i]:
+                self._release_frame(i)
+            elif not synced and not self._panel_time[i]:
+                self.hold_frame([i], self.time_index(axis))
         self._show_cine_time_if_unseen()
 
     def _release_frame(self, panel_idx: int):
@@ -1039,7 +1071,12 @@ class CentralDisplayAreaWidget(QWidget):
         # Lit only while contours show: a series without a segmentation has none to show.
         own = bool(self._panel_time[panel_idx]) if self._panel_time_axis(panel_idx) else None
         self._panels[panel_idx].viewer.set_panel_toggles(self._panel_linked[panel_idx],
-                                                        self._shows_segmentation(panel_idx), own)
+                                                        self._shows_segmentation(panel_idx), own,
+                                                        self._can_segment(panel_idx))
+
+    def _can_segment(self, panel_idx: int) -> bool:
+        key = self._panel_series_key[panel_idx]
+        return key in self._segmentations or key in self.segmentable_series
 
     # ── Viewer input ─────────────────────────────────────────────────────
 
@@ -1118,8 +1155,9 @@ class CentralDisplayAreaWidget(QWidget):
             if panel is not None:
                 self.set_window(key, window, [panel])
             else:
-                self._windows[key] = window
-                self._refresh_images(key)
+                for same in self._sequence(key):
+                    self._windows[same] = window
+                    self._refresh_images(same)
 
     def _refresh_images(self, series_key: str):
         for i in range(self.n_panels):
