@@ -302,7 +302,7 @@ class DICOMModel:
 
         scale_axis = None
         try:
-            n_scales = int(self.config["unet"]["nr_output_scales"])
+            n_scales = int(self.config["model"]["nr_output_scales"])
             if n_scales in dims:
                 scale_axis = dims.index(n_scales)
         except Exception:

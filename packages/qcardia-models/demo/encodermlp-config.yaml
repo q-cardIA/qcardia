@@ -1,4 +1,5 @@
-encoder:
+model:
+  name: encoder_mlp2d
   nr_image_channels: 1
   channels_list:
   - 32
@@ -8,11 +9,11 @@ encoder:
   - 512
   - 512
   - 512
-mlp:
-  channels_list:
-  - 512
-  - 512
-  - 512
+  mlp:
+    channels_list:
+    - 512
+    - 512
+    - 512
 
 
 loss:

@@ -5,6 +5,7 @@ from typing import Any, Dict, Optional
 
 import torch
 import torch.nn as nn
+from qcardia_models.config import get_model_config
 from qcardia_models.models import UNet2d
 
 # The public qcardia-models has no context-aware model. Plain UNets still load.
@@ -35,12 +36,8 @@ def determine_model_type(config: Dict) -> str:
     if isinstance(config, InferenceConfig):
         return "transformer" if config.transformer_params else "unet"
 
-    config = unwrap_wandb_config(config)
-    if "model" in config:
-        return "transformer" if is_transformer_model(config["model"]) else "unet"
-    if "unet" in config:
-        return "unet"
-    raise ValueError("Cannot determine model type from config")
+    model = get_model_config(unwrap_wandb_config(config))
+    return "transformer" if is_transformer_model(model) else "unet"
 
 
 def load_model_from_config(

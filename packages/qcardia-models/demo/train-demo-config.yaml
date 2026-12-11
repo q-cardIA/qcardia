@@ -112,7 +112,8 @@ dataloader:
     augmentation: True
 
 
-unet:
+model:
+  name: unet2d
   nr_image_channels: 1
   channels_list:
   - 32
