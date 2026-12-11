@@ -159,7 +159,7 @@ class CustomQGraphicsView(QGraphicsView):
         self.__pens = {}
         for name, value in theme.CROSSHAIR_COLORS.items():
             for width in (1, 2):
-                pen = QPen(QColor(value), width)
+                pen = QPen(QColor(value), 0.5 * width)  # thin test: half the width
                 pen.setCosmetic(True)  # thin and continuous at every zoom
                 self.__pens[name, width] = pen
         self.__set_crosshair_pens(self._crosshair_rotated)
