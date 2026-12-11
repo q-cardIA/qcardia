@@ -420,13 +420,12 @@ QWidget[role="viewerCard"] {
 
 QGraphicsView[role="imageViewport"] {
 	background-color: @viewport;
-	border: 1px solid @bg0;
+	border: none;
 	border-radius: 0px;
 }
 /* An empty panel is a free place, not a black image. */
 QGraphicsView[role="imageViewport"]:disabled { background-color: @bg1; }
 /* Keys act on the clicked panel, so show which one that is. */
-QGraphicsView[role="imageViewport"]:focus { border: 1px solid @accent; }
 
 QLabel[role="viewerTitle"] {
 	color: @text_muted;
