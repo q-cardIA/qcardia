@@ -313,11 +313,13 @@ class CustomQGraphicsView(QGraphicsView):
         angle = self._rotate_from + 0.5 * dx
         self._rotation = (round(angle / 15) * 15 if snap else angle) % 360
         self.__apply_view()
+        self.__emit_view()
 
     def rotate_by(self, degrees: float):
         """Turn the image clockwise about the centre of the panel."""
         self._rotation = (self._rotation + degrees) % 360
         self.__apply_view()
+        self.__emit_view()
 
     def reset_view(self):
         self._fit_view = self._frame = None

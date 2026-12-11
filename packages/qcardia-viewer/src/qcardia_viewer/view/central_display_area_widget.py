@@ -439,6 +439,7 @@ class CentralDisplayAreaWidget(QWidget):
         self._update_panel(panel_idx)
         self._show_cine_time_if_unseen()
         self._show_selected()
+        self._show_crosshairs()
 
     def matching_slice(self, source_key: str, z: int, series_key: str) -> int | None:
         """The transverse slice of series_key nearest to slice z of source_key, if both stacks have
@@ -831,7 +832,6 @@ class CentralDisplayAreaWidget(QWidget):
 
         n = self._n_slices(key, axis)
         p.slice_label.setText(f"Slice: {z + 1}/{n}" if n > 1 else "")
-        self._show_crosshairs()
 
     def _show_crosshairs(self):
         """The crosshair of every panel. The selected panel has the plain horizontal and vertical lines. A panel
@@ -849,6 +849,8 @@ class CentralDisplayAreaWidget(QWidget):
             geom = self._transverse_geometry(i)
             if geom is None or point is None:
                 panel.viewer.set_plain_crosshair()  # no plane to show
+                if point is not None and (plain := self._geometries.get(self._panel_series_key[i])) is not None:
+                    self._place_crosshair(panel, plain, point)  # a reformat still follows the click
                 continue
             if src_geom is not None and i != source and not src_geom.is_parallel_to(geom):
                 cross = src_geom.crosshair_in_image(geom, self._panel_slice_idx[source], self._panel_slice_idx[i], point)
@@ -857,12 +859,16 @@ class CentralDisplayAreaWidget(QWidget):
                 else:
                     panel.viewer.set_rotated_crosshair(*cross)
                 continue
-            hit = geom.world_to_pixel(point)
-            if hit is not None:
-                row = max(0, min(int(round(hit[0])), geom.n_rows - 1))
-                col = max(0, min(int(round(hit[1])), geom.n_cols - 1))
-                panel.viewer.set_crosshair_from_volume_indices(row, col)
+            self._place_crosshair(panel, geom, point)
         self._show_stack_lines()
+
+    @staticmethod
+    def _place_crosshair(panel, geom, point: np.ndarray):
+        hit = geom.world_to_pixel(point)
+        if hit is not None:
+            row = max(0, min(int(round(hit[0])), geom.n_rows - 1))
+            col = max(0, min(int(round(hit[1])), geom.n_cols - 1))
+            panel.viewer.set_crosshair_from_volume_indices(row, col)
 
     def _show_stack_lines(self):
         """The slices of the short-axis stack as lines in the panels it cuts, e.g. the 2CH and 4CH; the slice
@@ -944,6 +950,8 @@ class CentralDisplayAreaWidget(QWidget):
                 row, col = geom.n_rows / 2.0, geom.n_cols / 2.0
             self._world_crosshair = geom.pixel_to_world(row, col, new_z)
             self._broadcast_world_crosshair(source, scrolled=True)
+        else:
+            self._show_crosshairs()  # once, after all panels have their slice
 
     def _broadcast_world_crosshair(self, source: int, scrolled: bool = False):
         stacks = Counter(zip(self._panel_series_key, self._panel_axis))

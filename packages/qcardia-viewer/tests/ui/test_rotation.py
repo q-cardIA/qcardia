@@ -64,3 +64,10 @@ def test_shift_held_before_the_press_still_starts_a_rotate_drag(panel, monkeypat
     press = QMouseEvent(QEvent.MouseButtonPress, pos, pos, Qt.LeftButton, Qt.LeftButton, Qt.ShiftModifier)
     panel.mousePressEvent(press)
     assert panel._drag == "rotate"
+
+
+def test_rotating_reports_the_new_view(panel):
+    seen = []
+    panel.view_changed.connect(lambda *view: seen.append(view))
+    panel.rotate_by(90)
+    assert seen  # linked panels convert the view from the new scale

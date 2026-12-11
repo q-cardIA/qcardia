@@ -136,7 +136,7 @@ class VolumeGeometry:
         return (r0 + t * (r1 - r0), c0 + t * (c1 - c0)), (r1 - r0, c1 - c0)
 
     def intersection_line_in_image(
-        self, other: VolumeGeometry, z_idx: int, other_z: int = 0
+        self, other: VolumeGeometry, z_idx: int, other_z: int
     ) -> tuple[tuple[float, float], tuple[float, float]] | None:
         """Pixel endpoints of the line where self's slice z_idx intersects other.
 

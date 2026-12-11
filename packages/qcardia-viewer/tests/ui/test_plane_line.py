@@ -116,3 +116,20 @@ def test_a_line_through_two_corners_has_two_distinct_ends():
     axial = _geometry((1, 0, 0), (0, 1, 0), [(0, 0, 0)])
     ends = plane.intersection_line_in_image(axial, 0, 0)
     assert sum(sorted(ends), ()) == pytest.approx((0, 63, 63, 0))
+
+
+def test_a_series_without_a_slice_geometry_still_follows_the_click(display):
+    # Three slices but one position: no plane to show, only the plain crosshair.
+    display.register_series("CINE_ODD", np.zeros((3, 64, 64), np.float32), False, (100.0, 200.0),
+                            _geometry((1, 0, 0), (0, 1, 0), [(0, 0, 0)]))
+    display.set_panel_series(1, "CINE_ODD")
+    display._world_crosshair = np.array([20.0, 32.0, 0.0])
+    display._select_time_axis(0)
+    horizontal, vertical = _lines(display, 1)
+    assert vertical[0][0] == pytest.approx(20.5) and horizontal[0][1] == pytest.approx(32.5)
+
+
+def test_the_other_slice_has_to_be_given(display):
+    geom = display._geometries["CINE_SAX"]
+    with pytest.raises(TypeError):
+        geom.intersection_line_in_image(display._geometries["CINE_2CH"], 0)
