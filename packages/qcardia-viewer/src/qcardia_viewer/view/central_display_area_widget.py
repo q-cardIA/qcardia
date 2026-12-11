@@ -274,6 +274,10 @@ class CentralDisplayAreaWidget(QWidget):
                 if r + 1 < rows and c + 1 < cols and len(around) > 1:
                     self._add_divider(True, 2 * r + 1, 2 * c + 1)
 
+        for p, (r, c, h, w) in zip(self._panels, cells):
+            p.viewer.set_round_corners(r == 0 and c == 0, r == 0 and c + w == cols,
+                                       r + h == rows and c == 0, r + h == rows and c + w == cols)
+
         # Clear stretch factors left over from the previous grid size, otherwise a
         # shrink (e.g. viability 2x4 -> functional 2x2) leaves unused rows/cols
         # from the larger grid still reserving space.
@@ -761,6 +765,8 @@ class CentralDisplayAreaWidget(QWidget):
     def _select_time_axis(self, panel_idx: int):
         """The time slider follows the panel last used: its own frame, a perfusion run's, else the cines'."""
         self._selected = panel_idx
+        for i, panel in enumerate(self._panels):
+            panel.viewer.set_selected(i == panel_idx)
         self._set_time_axis(self._panel_time_axis(panel_idx) or CINE_TIME_AXIS)
         self._show_selected()
         self._show_crosshairs()
@@ -1201,8 +1207,10 @@ def _make_divider(horizontal: bool) -> QLabel:
     div = QLabel()
     if horizontal:
         div.setFixedHeight(2)
+        div.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)  # never widen the gap column
     else:
         div.setFixedWidth(2)
+        div.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Ignored)
     div.setProperty("role", "divider")
     return div
 

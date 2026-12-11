@@ -152,6 +152,9 @@ class CustomQGraphicsView(QGraphicsView):
         self.setAcceptDrops(False)
         self.viewport().setAcceptDrops(False)
         self.setEnabled(False)
+        self._selected = False
+        self._round = (False, False, False, False)  # which corners (tl, tr, bl, br) are on the grid's edge
+        self.setFrameShape(QGraphicsView.NoFrame)
         self.setFocusPolicy(Qt.ClickFocus)  # keys act on the clicked panel, never steal focus from a text field
         self.setRenderHint(QPainter.Antialiasing, True)
         self.setRenderHint(QPainter.SmoothPixmapTransform, True)
@@ -242,6 +245,8 @@ class CustomQGraphicsView(QGraphicsView):
         self.__show_toggles(True)
         if self.isEnabled() and not isinstance(QApplication.focusWidget(), _TEXT_INPUTS):
             self.setFocus(Qt.MouseFocusReason)  # keys act on the panel under the pointer, without a click
+            if not self.hasFocus():  # the window is inactive, so no focus event comes
+                self.focused.emit()
         super().enterEvent(event)
 
     def leaveEvent(self, event):
@@ -369,6 +374,30 @@ class CustomQGraphicsView(QGraphicsView):
         self.__emit_view()
 
     # ── Input ─────────────────────────────────────────────────────────────
+
+    def set_selected(self, selected: bool):
+        if selected != self._selected:
+            self._selected = selected
+            self.viewport().update()
+
+    def set_round_corners(self, tl: bool, tr: bool, bl: bool, br: bool):
+        self._round = (tl, tr, bl, br)
+        self.viewport().update()
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        p = QPainter(self.viewport())
+        p.setRenderHint(QPainter.Antialiasing)
+        rect, r = QRectF(self.viewport().rect()), theme.PANEL_RADIUS / 2
+        radii = [r if on else 0.0 for on in self._round]
+        if any(radii):  # paint the surrounding colour over the rounded-off corners
+            outside = QPainterPath()
+            outside.addRect(rect)
+            p.fillPath(outside.subtracted(_rounded_rect(rect, radii)), theme.color("bg0"))
+        if self._selected:
+            p.setPen(QPen(theme.color("accent"), 1.0))
+            p.drawPath(_rounded_rect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radii))
+        p.end()
 
     def focusInEvent(self, event):
         super().focusInEvent(event)
@@ -1190,3 +1219,24 @@ class CustomQGraphicsView(QGraphicsView):
                 }
             )
         self.contours_updated.emit(payload)
+
+
+def _rounded_rect(rect: QRectF, radii: list[float]) -> QPainterPath:
+    """A rectangle with a radius per corner (top left, top right, bottom left, bottom right)."""
+    tl, tr, bl, br = radii
+    path = QPainterPath()
+    path.moveTo(rect.left() + tl, rect.top())
+    path.lineTo(rect.right() - tr, rect.top())
+    if tr:
+        path.arcTo(rect.right() - 2 * tr, rect.top(), 2 * tr, 2 * tr, 90, -90)
+    path.lineTo(rect.right(), rect.bottom() - br)
+    if br:
+        path.arcTo(rect.right() - 2 * br, rect.bottom() - 2 * br, 2 * br, 2 * br, 0, -90)
+    path.lineTo(rect.left() + bl, rect.bottom())
+    if bl:
+        path.arcTo(rect.left(), rect.bottom() - 2 * bl, 2 * bl, 2 * bl, 270, -90)
+    path.lineTo(rect.left(), rect.top() + tl)
+    if tl:
+        path.arcTo(rect.left(), rect.top(), 2 * tl, 2 * tl, 180, -90)
+    path.closeSubpath()
+    return path
