@@ -45,6 +45,8 @@ GREYS = {
     "text_faint": "#8e8e97",   # hints and metadata, 4.9:1 on bg2
     "text_dim": "#77777f",     # the panel numbers: a step below the metadata
     "text_disabled": "#56565d",
+    "overlay": "#f0d87a",      # panel number and name over the image: warm, so it stands out from grey values
+    "overlay_dim": "#cfba6a",  # slice count, a step below
 }
 
 STATUS = {"success": "#5ec27e", "warning": "#e8b04a", "error": "#ef6b73"}
