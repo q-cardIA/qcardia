@@ -6,6 +6,8 @@ layout, and unwraps the nesting WandB adds when it exports a run config.
 
 from typing import Any, Dict
 
+from qcardia_models.config import upgrade_config
+
 
 class InferenceConfig:
     """The subset of a run config that inference needs.
@@ -18,7 +20,7 @@ class InferenceConfig:
 
     def __init__(self, raw_config: Dict[str, Any]):
         config = unwrap_wandb_config(raw_config)
-        model = config.get("model") or config.get("unet") or {}
+        model = upgrade_config(config).get("model") or {}
         data = config.get("data", {})
 
         self.nr_image_channels = model.get("nr_image_channels", 1)

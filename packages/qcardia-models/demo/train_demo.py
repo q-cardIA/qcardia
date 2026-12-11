@@ -52,10 +52,10 @@ def main():
         dice_classes_weights=config["loss"]["dice_classes_weights"],
     )
     unet_model = UNet2d(
-        nr_input_channels=config["unet"]["nr_image_channels"],
-        channels_list=config["unet"]["channels_list"],
-        nr_output_classes=config["unet"]["nr_output_classes"],
-        nr_output_scales=config["unet"]["nr_output_scales"],
+        nr_input_channels=config["model"]["nr_image_channels"],
+        channels_list=config["model"]["channels_list"],
+        nr_output_classes=config["model"]["nr_output_classes"],
+        nr_output_scales=config["model"]["nr_output_scales"],
     ).to(device)
 
     # optimizer and learning rate scheduler from torch
