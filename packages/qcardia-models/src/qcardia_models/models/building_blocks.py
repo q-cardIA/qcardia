@@ -8,8 +8,10 @@ Typical usage example::
   outputs = decoder(features[0], features[1:])  # logits, highest resolution first
 """
 
+from collections.abc import Sequence
+
 import torch
-from torch import Tensor, nn
+from torch import nn
 
 
 class Block(nn.Module):
@@ -52,7 +54,7 @@ class Block(nn.Module):
         self.bn2 = nn.BatchNorm2d(output_channels)
         self.lrelu = nn.LeakyReLU(0.01)
 
-    def forward(self, x: Tensor) -> Tensor:
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Perform the forward pass of the block.
 
         Args:
@@ -83,7 +85,7 @@ class Encoder(nn.Module):
         enc_blocks: The list module of the encoder blocks.
     """
 
-    def __init__(self, input_channels: int, channels: list[int]) -> None:
+    def __init__(self, input_channels: int, channels: Sequence[int]) -> None:
         """Initialize the encoder.
 
         Args:
@@ -97,7 +99,7 @@ class Encoder(nn.Module):
         ]
         self.enc_blocks = nn.ModuleList(blocks)
 
-    def forward(self, x: Tensor) -> list[Tensor]:
+    def forward(self, x: torch.Tensor) -> list[torch.Tensor]:
         """Perform the forward pass for all blocks in the encoder.
 
         Args:
@@ -133,7 +135,7 @@ class Decoder(nn.Module):
 
     def __init__(
         self,
-        channels: list[int],
+        channels: Sequence[int],
         num_classes: int,
         nr_output_scales: int = 1,
     ) -> None:
@@ -182,7 +184,9 @@ class Decoder(nn.Module):
         )
         self.output_threshold_idx = self.nr_blocks - nr_output_convs
 
-    def forward(self, x: Tensor, encoder_features: list[Tensor]) -> list[Tensor]:
+    def forward(
+        self, x: torch.Tensor, encoder_features: Sequence[torch.Tensor]
+    ) -> list[torch.Tensor]:
         """Perform the forward pass for all blocks in the decoder.
 
         Args:
@@ -224,7 +228,7 @@ class MultiLayerPerceptron(nn.Module):
     def __init__(
         self,
         input_feature_size: int,
-        output_feature_size_list: list[int],
+        output_feature_size_list: Sequence[int],
         relu_slope: float = 0.0,
     ) -> None:
         """Initialize the MLP.
@@ -246,7 +250,7 @@ class MultiLayerPerceptron(nn.Module):
 
         self.mlp = nn.Sequential(*layers)
 
-    def forward(self, x: Tensor) -> Tensor:
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Perform the forward pass of the MLP.
 
         Args:
