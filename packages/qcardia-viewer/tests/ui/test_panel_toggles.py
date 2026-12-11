@@ -38,3 +38,18 @@ def test_contour_button_only_for_segmentable_series(display):
         viewer = display._panels[i].viewer
         viewer.enterEvent(None)  # hover
         assert (not viewer._contour_button.isHidden()) is shown
+
+
+def test_unlink_and_unsync_all_panels(display):
+    display.register_series("CINE_2CH", np.zeros((3, 4, 8, 8), np.float32), True, (100.0, 200.0))
+    display.set_panel_series(1, "CINE_2CH")
+    display.set_all_linked(False)
+    assert not any(display._panel_linked[i] for i in (0, 1))
+    assert not display._panels[0].viewer._link_button.isChecked()
+    display.set_all_time_synced(False)
+    assert display._panel_time[0] and display._panel_time[1] and display._panel_time[0] != display._panel_time[1]
+    assert not display._panels[1].viewer._time_button.isChecked()
+    display.set_all_time_synced(True)
+    display.set_all_linked(True)
+    assert not display._panel_time[0] and not display._panel_time[1]
+    assert display._panel_linked[0] and display._panel_linked[1]

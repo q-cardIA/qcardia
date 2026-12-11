@@ -628,6 +628,29 @@ class CentralDisplayAreaWidget(QWidget):
                 self._release_frame(i)
         self._show_cine_time_if_unseen()
 
+    def set_all_linked(self, linked: bool):
+        """Link or unlink the zoom, pan and slice scrolling of every panel."""
+        for i in range(self.n_panels):
+            if self._panel_series_key[i]:
+                self._panel_linked[i] = linked
+                self._sync_toggles(i)
+        if linked:
+            for i in range(self.n_panels):
+                if self._panel_series_key[i]:
+                    self._panels[i].viewer.set_view(self._view_of(i))
+
+    def set_all_time_synced(self, synced: bool):
+        """Every panel follows the frame of its series again, or keeps the frame it shows as its own."""
+        for i in range(self.n_panels):
+            axis = self._panel_time_axis(i)
+            if axis is None:
+                continue
+            if synced and self._panel_time[i]:
+                self._release_frame(i)
+            elif not synced and not self._panel_time[i]:
+                self.hold_frame([i], self.time_index(axis))
+        self._show_cine_time_if_unseen()
+
     def _release_frame(self, panel_idx: int):
         own = self._panel_time[panel_idx]
         self._time_index.pop(own, None)
