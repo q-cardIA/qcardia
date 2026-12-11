@@ -11,48 +11,46 @@ selects the architecture:
       nr_output_scales: -1
 
 For `encoder_mlp2d`, `channels_list` is the encoder and `mlp_channels_list` the MLP
-head. `upgrade_config` converts the older layouts (`unet:`, `encoder:` with `mlp:`).
+head.
 """
 
-import warnings
 from collections.abc import Mapping
 
+_OLD_SECTIONS = {
+    "unet": (
+        "Rename 'unet:' to 'model:' and add 'name: unet2d'.",
+        "model:\n  name: unet2d\n  nr_image_channels: 1\n  channels_list: [...]\n"
+        "  nr_output_classes: 4\n  nr_output_scales: -1",
+    ),
+    "encoder": (
+        "Rename 'encoder:' to 'model:', add 'name: encoder_mlp2d', and move "
+        "'mlp.channels_list' to 'model.mlp_channels_list'.",
+        "model:\n  name: encoder_mlp2d\n  nr_image_channels: 1\n"
+        "  channels_list: [...]\n  mlp_channels_list: [...]",
+    ),
+}
 
-def upgrade_config(config: Mapping) -> dict:
-    """Return a copy of a run config with the model settings in `config["model"]`.
 
-    A config that has a `model` section is returned unchanged (as a shallow copy).
-    The older layouts are converted with a DeprecationWarning:
-    - `unet: {...}` to `model: {name: unet2d, ...}`
-    - `encoder: {...}` and `mlp: {channels_list}` to
-      `model: {name: encoder_mlp2d, ..., mlp_channels_list}`
+def get_model_config(config: Mapping) -> Mapping:
+    """Return the `model` section of a run config.
 
     Args:
         config: The run config, after any WandB unwrapping.
 
     Returns:
-        A shallow copy of the config with a `model` section if one could be made.
+        The `model` section.
+
+    Raises:
+        ValueError: If the config has no `model` section. For the old `unet` and
+            `encoder` sections, the message says how to convert them.
     """
-    config = dict(config)
     if "model" in config:
-        return config
-    if "unet" in config:
-        config["model"] = {"name": "unet2d", **config.pop("unet")}
-        old = "unet"
-    elif "encoder" in config and "mlp" in config:
-        mlp = config.pop("mlp")
-        config["model"] = {
-            "name": "encoder_mlp2d",
-            **config.pop("encoder"),
-            "mlp_channels_list": mlp["channels_list"],
-        }
-        old = "encoder and mlp"
-    else:
-        return config
-    warnings.warn(
-        f"The {old} config section is deprecated; use a model section with "
-        f"name: {config['model']['name']}.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    return config
+        return config["model"]
+    for section, (fix, example) in _OLD_SECTIONS.items():
+        if section in config:
+            raise ValueError(
+                f"The '{section}' config section is no longer supported. The model "
+                f"settings must be in a 'model' section with a name. {fix} "
+                f"Expected layout:\n{example}"
+            )
+    raise ValueError("Config has no 'model' section")

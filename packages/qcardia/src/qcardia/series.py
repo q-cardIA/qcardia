@@ -25,7 +25,7 @@ import pydicom
 import torch
 import yaml
 from natsort import natsorted
-from qcardia_models.config import upgrade_config
+from qcardia_models.config import get_model_config
 from qcardia_models.models import UNet2d
 from scipy.ndimage import binary_fill_holes, distance_transform_edt
 from skimage.measure import find_contours
@@ -547,9 +547,9 @@ class BaseSeries:
             wandb_run_path / "files" / "config.yaml",
         ):
             if config_path.exists():
-                return upgrade_config(
-                    yaml.load(config_path.open(), Loader=yaml.FullLoader)
-                )
+                config = yaml.load(config_path.open(), Loader=yaml.FullLoader)
+                get_model_config(config)  # raises for the old layout
+                return config
         raise FileNotFoundError(
             f"No config-copy.yaml or config.yaml found in {wandb_run_path}"
         )
