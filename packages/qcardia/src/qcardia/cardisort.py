@@ -126,7 +126,7 @@ SIEMENS_SEPARATE_DESCRIPTION_ENDINGS = ("seg", "rr")
 def _siemens_group_key(
     header: pydicom.Dataset, sequence_dir: Path
 ) -> tuple[str, str, str]:
-    """The key that puts the Siemens series of one acquisition in one group.
+    """Return the key that puts the Siemens series of one acquisition in one group.
 
     The FrameOfReferenceUID, the ProtocolName, and the marker of a derived series
     (see SIEMENS_SEPARATE_DESCRIPTION_PART), so derived series form their own
@@ -174,7 +174,7 @@ GROUP_TIME_WINDOW_SECONDS = 10
 
 
 def get_acquisition_time_seconds(header: pydicom.Dataset) -> float | None:
-    """The time of day a series was acquired, in seconds since midnight.
+    """Return the time of day a series was acquired, in seconds since midnight.
 
     AcquisitionDateTime is tried first, because some enhanced (multi-frame)
     instances carry it at the top level while the plain time fields below are
@@ -215,9 +215,10 @@ def get_acquisition_time_seconds(header: pydicom.Dataset) -> float | None:
 def _cluster_by_acquisition_time(
     group: list[Path], acquisition_times: dict[Path, float | None]
 ) -> list[list[Path]]:
-    """Split a group of directories wherever their acquisition times step by more
-    than GROUP_TIME_WINDOW_SECONDS, so a repeat of the same protocol later in the
-    exam forms a group of its own.
+    """Split a group of directories where their acquisition times step.
+
+    A step of more than GROUP_TIME_WINDOW_SECONDS starts a new group, so a
+    repeat of the same protocol later in the exam forms a group of its own.
 
     The directories are walked in time order, not in series-number order, because
     the two disagree: a Siemens perfusion run numbers its AIF series before its

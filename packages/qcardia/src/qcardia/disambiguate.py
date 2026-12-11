@@ -387,15 +387,17 @@ def select_flow_series(labels: dict[Path, tuple[str | None, str | None]]) -> dic
 
 
 def select_lge_series(lge_dirs: list[Path]) -> list[list[Path]]:
-    """Finds the directories of each LGE acquisition, for `LGESeries`.
+    """Find the directories of each LGE acquisition, for `LGESeries`.
 
     Siemens stores one LGE acquisition as a magnitude ("_MAG", ImageType[2]
     "M") and a PSIR ("_PSIR") series with the same ProtocolName, and
     `group_sequence_dirs` puts the series of a protocol in one group, in
-    series-number order. When the protocol was acquired more than once, its
-    group holds all acquisitions, so a magnitude series after the first series
-    starts a new acquisition. Philips and GE directories are each a group, and
-    so each an acquisition.
+    series-number order. It splits a repeat of the protocol into a group of its
+    own by acquisition time, so a group normally holds one acquisition. A
+    magnitude series after the first series still starts a new acquisition,
+    which covers a group whose series have no readable acquisition time, as
+    those all stay in the first cluster. Philips and GE directories are each a
+    group, and so each an acquisition.
 
     Selecting one acquisition is left to the caller (e.g. with
     `disambiguate_duplicates`, on the first directory of each acquisition).
