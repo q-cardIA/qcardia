@@ -1,0 +1,29 @@
+"""The clock toggle of a panel. Runs without a display (QT_QPA_PLATFORM=offscreen)."""
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import numpy as np
+import pytest
+from PySide6.QtWidgets import QApplication, QWidget
+from qcardia_viewer.view.central_display_area_widget import CentralDisplayAreaWidget
+from qcardia_viewer.view.theme import apply_theme
+
+
+@pytest.fixture
+def display():
+    app = QApplication.instance() or QApplication([])
+    apply_theme(app)
+    display = CentralDisplayAreaWidget(QWidget())
+    display.register_series("CINE_SAX", np.zeros((3, 4, 8, 8), np.float32), True, (100.0, 200.0))
+    display.set_panel_series(0, "CINE_SAX")
+    return display
+
+
+def test_clock_is_lit_while_synced_and_crossed_when_not(display):
+    button = display._panels[0].viewer._time_button
+    assert button.isChecked()  # synced with the others by default
+    display._on_viewer_action(0, "own_frame", 0)
+    assert not button.isChecked() and not button.isHidden()  # crossed out, faded, still shown without hover
+    display._on_viewer_action(0, "own_frame", 0)
+    assert button.isChecked()
