@@ -1,4 +1,5 @@
 from functools import cache
+from math import cos, hypot, radians, sin
 
 import numpy as np
 
@@ -24,6 +25,7 @@ _KEY_ACTIONS = {
     "first_slice": ("first", 0), "last_slice": ("last", 0),
     "frame_prev": ("frame", -1), "frame_next": ("frame", 1), "play": ("play", 0),
     "link": ("link", 0), "own_frame": ("own_frame", 0), "contours": ("contours", 0),
+    "crosshair_toggle": ("crosshair_toggle", 0), "sax_planes_toggle": ("sax_planes_toggle", 0),
 }
 _REPEATING = {"slice_prev", "slice_next", "frame_prev", "frame_next", "zoom_in", "zoom_out"}
 
@@ -103,6 +105,8 @@ class CustomQGraphicsView(QGraphicsView):
         self._edit_tool = "move"
 
         self._zoom = 1.0  # relative to fit-to-panel
+        self._rotation = 0.0  # degrees, clockwise
+        self._rotate_from = 0.0  # the rotation when a rotate drag started
         self._center: QPointF | None = None  # scene point at the panel centre; None = image centre
         self._actual_scale = 1.0  # screen pixels per image pixel
         self._drag: str | None = None
@@ -112,7 +116,6 @@ class CustomQGraphicsView(QGraphicsView):
         self._pixel_spacing_mm = (1.0, 1.0)
         self._contour_line_mm = 2.0
         self.crosshair_pos = None
-        self.dragging_crosshair = None
         self._needs_fit = True
         self._fit_view = None
         self._frame = None  # (box in scene coordinates, cover): kept filling the panel until a manual zoom or pan
@@ -148,13 +151,20 @@ class CustomQGraphicsView(QGraphicsView):
         for line in (self.vertical_line, self.horizontal_line):
             line.setZValue(100)
             line.setVisible(False)
+        self._crosshair_rotated = False  # the first line marks the plane of the selected panel
+        self._stack_items: list = []  # (line, is the current slice) per short-axis slice, see set_stack_lines
+        self._stack_drawn = ([], None)  # the arguments of the last set_stack_lines
 
     def __apply_theme(self):
-        pen = QPen(theme.color("accent"), 1)
-        pen.setDashPattern([6, 6])  # equal dash and gap
-        pen.setCosmetic(True)
-        for line in (self.vertical_line, self.horizontal_line):
-            line.setPen(pen)
+        self.__pens = {}
+        for name, value in theme.CROSSHAIR_COLORS.items():
+            for width in (1, 2):
+                pen = QPen(QColor(value), 0.5 * width)  # thin test: half the width
+                pen.setCosmetic(True)  # thin and continuous at every zoom
+                self.__pens[name, width] = pen
+        self.__set_crosshair_pens(self._crosshair_rotated)
+        for item, current in self._stack_items:
+            item.setPen(self.__pens["stack", 2 if current else 1])
         off, on = theme.color("text_muted").name(), theme.color("accent").name()
         for button, draw in self._toggle_draws:
             button.setIcon(_icon(draw, off, on))
@@ -233,15 +243,22 @@ class CustomQGraphicsView(QGraphicsView):
         if not self.image_2d_w or not self.image_2d_h:
             return
         view = self.viewport()
-        fit = min(view.width() / self.image_2d_w, view.height() / self.image_2d_h)
+        width, height = self.turned(self.image_2d_w, self.image_2d_h)
+        fit = min(view.width() / width, view.height() / height)
         if self._frame is not None:
             (x0, y0, x1, y1), cover = self._frame
-            scale = (max if cover else min)(view.width() / (x1 - x0), view.height() / (y1 - y0))
+            box_w, box_h = self.turned(x1 - x0, y1 - y0)
+            scale = (max if cover else min)(view.width() / box_w, view.height() / box_h)
             self._zoom, self._center = scale / max(fit, 1e-6), QPointF((x0 + x1) / 2, (y0 + y1) / 2)
         self._actual_scale = max(fit, 1e-6) * self._zoom
-        self.setTransform(QTransform.fromScale(self._actual_scale, self._actual_scale))
+        self.setTransform(QTransform().scale(self._actual_scale, self._actual_scale).rotate(self._rotation))
         self.centerOn(self.__view_center())
         self.__refresh_pen_widths()
+
+    def turned(self, width: float, height: float) -> tuple[float, float]:
+        """The width and height on screen of an image box of this size, as the image is turned."""
+        c, s = abs(cos(radians(self._rotation))), abs(sin(radians(self._rotation)))
+        return width * c + height * s, width * s + height * c
 
     def __px(self) -> float:
         """Image pixels per screen pixel."""
@@ -291,8 +308,22 @@ class CustomQGraphicsView(QGraphicsView):
     def zoom_out(self):
         self._zoom_by(0.8)
 
+    def __rotate_drag(self, dx: float, snap: bool):
+        """Half a degree per screen pixel dragged to the right, clockwise; in 15 degree steps with snap."""
+        angle = self._rotate_from + 0.5 * dx
+        self._rotation = (round(angle / 15) * 15 if snap else angle) % 360
+        self.__apply_view()
+        self.__emit_view()
+
+    def rotate_by(self, degrees: float):
+        """Turn the image clockwise about the centre of the panel."""
+        self._rotation = (self._rotation + degrees) % 360
+        self.__apply_view()
+        self.__emit_view()
+
     def reset_view(self):
         self._fit_view = self._frame = None
+        self._rotation = 0.0
         self.__show_fit_view()
         self.__emit_view()
 
@@ -313,7 +344,7 @@ class CustomQGraphicsView(QGraphicsView):
 
     def __pan(self, delta):
         self._frame = None
-        self._center = self.__view_center() - QPointF(delta.x(), delta.y()) * self.__px()
+        self._center = self.__view_center() - QTransform().rotate(-self._rotation).map(QPointF(delta)) * self.__px()
         self.centerOn(self._center)
         self.__emit_view()
 
@@ -334,16 +365,13 @@ class CustomQGraphicsView(QGraphicsView):
             self.__trigger(click)
             return
         self._drag = bindings.action_for(binding)
+        if self._drag is None and event.modifiers() & Qt.ShiftModifier:  # Shift held before the press: a snapped rotate
+            plain = bindings.drag_binding(event.button(), event.modifiers() & ~Qt.ShiftModifier, bindings.held)
+            self._drag = "rotate" if bindings.action_for(plain) == "rotate" else None
         self._drag_last = event.position()
+        self._rotate_from = self._rotation  # a rotate drag turns from here
         if self._drag != "crosshair":
             return
-        self.dragging_crosshair = None
-        if self.crosshair_pos is not None:  # a press within 5 screen pixels of a line drags only that line
-            near = 5 * self.__px()
-            if abs(pos.x() - self.crosshair_pos[0]) <= near:
-                self.dragging_crosshair = "vertical"
-            elif abs(pos.y() - self.crosshair_pos[1]) <= near:
-                self.dragging_crosshair = "horizontal"
         self.__move_crosshair_to(pos)
 
     def __start_edit(self, pos) -> bool:
@@ -367,17 +395,12 @@ class CustomQGraphicsView(QGraphicsView):
         return False
 
     def __move_crosshair_to(self, pos):
-        if self.dragging_crosshair == "vertical":
-            pos = QPointF(pos.x(), self.crosshair_pos[1])
-        elif self.dragging_crosshair == "horizontal":
-            pos = QPointF(self.crosshair_pos[0], pos.y())
         self.updateCrosshairPosition(pos.x(), pos.y())
         volx, voly = self.__from_graphics_position_to_raw_volume_position(pos)
         self.coordinates_changed.emit(volx, voly)
 
     def mouseReleaseEvent(self, event):
         self._drag = None
-        self.dragging_crosshair = None
         self._active_handle = None
         self._active_contour_drag = None
 
@@ -409,6 +432,8 @@ class CustomQGraphicsView(QGraphicsView):
             self.__pan(delta)
         elif self._drag == "zoom_drag":
             self._zoom_by(1.01 ** delta.y(), self._press_pos)
+        elif self._drag == "rotate":
+            self.__rotate_drag(event.position().x() - self._press_pos.x(), bool(event.modifiers() & Qt.ShiftModifier))
         elif self._drag == "window":
             self.window_dragged.emit(delta.x(), delta.y())
 
@@ -453,6 +478,8 @@ class CustomQGraphicsView(QGraphicsView):
             self.zoom_in()
         elif action == "zoom_out":
             self.zoom_out()
+        elif action in ("rotate_left", "rotate_right"):
+            self.rotate_by(-90 if action == "rotate_left" else 90)
         elif action == "reset":
             self.reset_view()
             self.action_requested.emit("reset", 0)
@@ -464,14 +491,72 @@ class CustomQGraphicsView(QGraphicsView):
 
     crosshair_shown = True  # View > Crosshair, shared by every panel
 
-    def updateCrosshairPosition(self, x, y):
-        """Crosshair at scene (image) point x, y, spanning the image."""
+    def updateCrosshairPosition(self, x, y, direction=(1.0, 0.0), rotated=False):
+        """Crosshair at scene (image) point x, y, spanning the image. One line runs along direction (dx, dy), the
+        other is at 90 degrees to it; the default is the horizontal and vertical line. A rotated crosshair has its
+        first line in the colour of the selected plane and the other in that of the position, a plain one both blue."""
         w, h = self.image_2d_w, self.image_2d_h
         x, y = min(max(0.0, x), w), min(max(0.0, y), h)
         self.crosshair_pos = (x, y)
-        self.vertical_line.setLine(x, 0, x, h)
-        self.horizontal_line.setLine(0, y, w, y)
+        if rotated != self._crosshair_rotated:
+            self.__set_crosshair_pens(rotated)
+        dx, dy = direction
+        norm = hypot(dx, dy) or 1.0
+        dx, dy = dx / norm, dy / norm
+        for line, (ux, uy) in ((self.horizontal_line, (dx, dy)), (self.vertical_line, (-dy, dx))):
+            line.setLine(*self.__clip_to_image(x, y, ux, uy))
         self.show_crosshair(CustomQGraphicsView.crosshair_shown)
+
+    def __clip_to_image(self, x, y, ux, uy):
+        """The part of the line through (x, y) with direction (ux, uy) that lies in the image, as x0, y0, x1, y1."""
+        lo, hi = -1e9, 1e9
+        for p, u, size in ((x, ux, self.image_2d_w), (y, uy, self.image_2d_h)):
+            if abs(u) > 1e-9:
+                t0, t1 = sorted(((0 - p) / u, (size - p) / u))
+                lo, hi = max(lo, t0), min(hi, t1)
+        return x + lo * ux, y + lo * uy, x + hi * ux, y + hi * uy
+
+    def set_rotated_crosshair(self, centre: tuple[float, float], direction: tuple[float, float]):
+        """Crosshair at the (row, col) pixel centre with its first line along the (row, col) direction."""
+        self.updateCrosshairPosition(centre[1] + 0.5, centre[0] + 0.5, (direction[1], direction[0]), rotated=True)
+
+    def __set_crosshair_pens(self, rotated: bool):
+        self._crosshair_rotated = rotated
+        self.horizontal_line.setPen(self.__pens["plane" if rotated else "plain", 1])
+        self.vertical_line.setPen(self.__pens["position" if rotated else "plain", 1])
+
+    stack_shown = False  # View > Short-Axis Slices, shared by every panel
+
+    def set_stack_lines(self, lines: list, current: int | None):
+        """The slices of the short-axis stack as lines between two (row, col) pixel points, None for a slice that
+        misses the image. The current slice is drawn thicker."""
+        if (lines, current) == self._stack_drawn:  # unchanged: keep the items
+            return
+        self._stack_drawn = (lines, current)
+        for item, _ in self._stack_items:
+            self.scene.removeItem(item)
+        self._stack_items = []
+        for i, line in enumerate(lines):
+            if line is None:
+                continue
+            (r0, c0), (r1, c1) = line
+            item = self.scene.addLine(c0 + 0.5, r0 + 0.5, c1 + 0.5, r1 + 0.5, self.__pens["stack", 2 if i == current else 1])
+            item.setZValue(99)  # under the crosshair
+            item.setVisible(CustomQGraphicsView.stack_shown)
+            self._stack_items.append((item, i == current))
+
+    def show_stack_lines(self, shown: bool):
+        for item, _ in self._stack_items:
+            item.setVisible(shown)
+
+    def set_plain_crosshair(self):
+        """Back to the horizontal and vertical line at the same point, e.g. when no plane is selected."""
+        if self._crosshair_rotated and self.crosshair_pos is not None:
+            self.updateCrosshairPosition(*self.crosshair_pos)
+
+    def hide_crosshair(self):
+        self.crosshair_pos = None
+        self.show_crosshair(False)
 
     def show_crosshair(self, shown: bool):
         """The position keeps following clicks while hidden, so it reappears in the right place."""
@@ -486,6 +571,7 @@ class CustomQGraphicsView(QGraphicsView):
         self.image_item.setPixmap(QPixmap())
         self.vertical_line.setVisible(False)
         self.horizontal_line.setVisible(False)
+        self.set_stack_lines([], None)
         self.clear_contours()
         self.setEnabled(False)
 
