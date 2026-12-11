@@ -6,6 +6,7 @@ import numpy as np
 from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QIcon, QImage, QPainter, QPainterPath, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import (
+    QApplication,
     QGraphicsEllipseItem,
     QGraphicsItem,
     QGraphicsPathItem,
@@ -13,6 +14,9 @@ from PySide6.QtWidgets import (
     QGraphicsScene,
     QGraphicsOpacityEffect,
     QGraphicsView,
+    QLineEdit,
+    QPlainTextEdit,
+    QTextEdit,
     QToolButton,
 )
 
@@ -27,6 +31,7 @@ _KEY_ACTIONS = {
     "link": ("link", 0), "own_frame": ("own_frame", 0), "contours": ("contours", 0),
     "crosshair_toggle": ("crosshair_toggle", 0), "sax_planes_toggle": ("sax_planes_toggle", 0),
 }
+_TEXT_INPUTS = (QLineEdit, QTextEdit, QPlainTextEdit)  # hovering a panel never takes their focus
 _REPEATING = {"slice_prev", "slice_next", "frame_prev", "frame_next", "zoom_in", "zoom_out"}
 
 
@@ -147,6 +152,9 @@ class CustomQGraphicsView(QGraphicsView):
         self.setAcceptDrops(False)
         self.viewport().setAcceptDrops(False)
         self.setEnabled(False)
+        self._selected = False
+        self._round = (False, False, False, False)  # which corners (tl, tr, bl, br) are on the grid's edge
+        self.setFrameShape(QGraphicsView.NoFrame)
         self.setFocusPolicy(Qt.ClickFocus)  # keys act on the clicked panel, never steal focus from a text field
         self.setRenderHint(QPainter.Antialiasing, True)
         self.setRenderHint(QPainter.SmoothPixmapTransform, True)
@@ -235,6 +243,10 @@ class CustomQGraphicsView(QGraphicsView):
 
     def enterEvent(self, event):
         self.__show_toggles(True)
+        if self.isEnabled() and not isinstance(QApplication.focusWidget(), _TEXT_INPUTS):
+            self.setFocus(Qt.MouseFocusReason)  # keys act on the panel under the pointer, without a click
+            if not self.hasFocus():  # the window is inactive, so no focus event comes
+                self.focused.emit()
         super().enterEvent(event)
 
     def leaveEvent(self, event):
@@ -363,6 +375,30 @@ class CustomQGraphicsView(QGraphicsView):
 
     # ── Input ─────────────────────────────────────────────────────────────
 
+    def set_selected(self, selected: bool):
+        if selected != self._selected:
+            self._selected = selected
+            self.viewport().update()
+
+    def set_round_corners(self, tl: bool, tr: bool, bl: bool, br: bool):
+        self._round = (tl, tr, bl, br)
+        self.viewport().update()
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        p = QPainter(self.viewport())
+        p.setRenderHint(QPainter.Antialiasing)
+        rect, r = QRectF(self.viewport().rect()), theme.PANEL_RADIUS / 2
+        radii = [r if on else 0.0 for on in self._round]
+        if any(radii):  # paint the surrounding colour over the rounded-off corners
+            outside = QPainterPath()
+            outside.addRect(rect)
+            p.fillPath(outside.subtracted(_rounded_rect(rect, radii)), theme.color("bg0"))
+        if self._selected:
+            p.setPen(QPen(theme.color("accent"), 1.0))
+            p.drawPath(_rounded_rect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radii))
+        p.end()
+
     def focusInEvent(self, event):
         super().focusInEvent(event)
         self.focused.emit()
@@ -453,7 +489,10 @@ class CustomQGraphicsView(QGraphicsView):
     def mouseDoubleClickEvent(self, event):
         in_place = (event.position() - self._press_pos).manhattanLength() <= 4
         if event.button() == Qt.LeftButton and not self.edit_mode and in_place:
-            self.__trigger("reset")
+            self.action_requested.emit("focus", 0)
+        elif event.button() == Qt.RightButton and in_place:
+            self.reset_view()  # double right-click resets the panel
+            self.action_requested.emit("reset", 0)
         else:
             self.mousePressEvent(event)
 
@@ -1183,3 +1222,24 @@ class CustomQGraphicsView(QGraphicsView):
                 }
             )
         self.contours_updated.emit(payload)
+
+
+def _rounded_rect(rect: QRectF, radii: list[float]) -> QPainterPath:
+    """A rectangle with a radius per corner (top left, top right, bottom left, bottom right)."""
+    tl, tr, bl, br = radii
+    path = QPainterPath()
+    path.moveTo(rect.left() + tl, rect.top())
+    path.lineTo(rect.right() - tr, rect.top())
+    if tr:
+        path.arcTo(rect.right() - 2 * tr, rect.top(), 2 * tr, 2 * tr, 90, -90)
+    path.lineTo(rect.right(), rect.bottom() - br)
+    if br:
+        path.arcTo(rect.right() - 2 * br, rect.bottom() - 2 * br, 2 * br, 2 * br, 0, -90)
+    path.lineTo(rect.left() + bl, rect.bottom())
+    if bl:
+        path.arcTo(rect.left(), rect.bottom() - 2 * bl, 2 * bl, 2 * bl, 270, -90)
+    path.lineTo(rect.left(), rect.top() + tl)
+    if tl:
+        path.arcTo(rect.left(), rect.top(), 2 * tl, 2 * tl, 180, -90)
+    path.closeSubpath()
+    return path
