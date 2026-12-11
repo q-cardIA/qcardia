@@ -48,9 +48,11 @@ def get_model_config(config: Mapping) -> Mapping:
         return config["model"]
     for section, (fix, example) in _OLD_SECTIONS.items():
         if section in config:
-            raise ValueError(
+            msg = (
                 f"The '{section}' config section is no longer supported. The model "
                 f"settings must be in a 'model' section with a name. {fix} "
                 f"Expected layout:\n{example}"
             )
-    raise ValueError("Config has no 'model' section")
+            raise ValueError(msg)
+    msg = "Config has no 'model' section"
+    raise ValueError(msg)
