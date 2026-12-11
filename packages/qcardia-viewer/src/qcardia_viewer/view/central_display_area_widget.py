@@ -36,6 +36,7 @@ class _Panel:
     slider: QSlider
     title_label: QLabel
     slice_label: QLabel
+    number_label: QLabel
     loading_overlay: LoadingOverlay
 
 
@@ -295,7 +296,7 @@ class CentralDisplayAreaWidget(QWidget):
         for i in range(len(cells)):
             if self._panel_series_key[i] is not None:
                 # Rebuilt panels start with the empty title.
-                self._panels[i].title_label.setText(self._panel_series_key[i])
+                self._set_title(self._panels[i], self._panel_series_key[i])
                 self._panels[i].viewer.new_series(self._view_of(i))
                 self._update_panel(i)
         self._show_cine_time_if_unseen()
@@ -310,6 +311,16 @@ class CentralDisplayAreaWidget(QWidget):
         for i in range(self.n_panels):
             if (view := self._view_of(i)) is not None:
                 self._panels[i].viewer.set_view(view)
+
+    @staticmethod
+    def _set_title(panel, text: str):
+        """Set the panel's name; an empty panel keeps the quiet grey labels."""
+        empty = "true" if text == _EMPTY_TITLE else "false"
+        for label in (panel.title_label, panel.slice_label, panel.number_label):
+            label.setProperty("empty", empty)
+            label.style().unpolish(label)
+            label.style().polish(label)
+        panel.title_label.setText(text)
 
     def _add_divider(self, horizontal: bool, row: int, col: int):
         div = _make_divider(horizontal)
@@ -328,12 +339,15 @@ class CentralDisplayAreaWidget(QWidget):
         hdr.setContentsMargins(6, 3, 6, 3)
         hdr.setSpacing(6)
         title = QLabel(_EMPTY_TITLE)
+        title.setProperty("empty", "true")
         title.setProperty("role", "viewerTitle")
         title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # clip, never widen the grid
         slice_lbl = QLabel("")
         slice_lbl.setProperty("role", "viewerMeta")
+        slice_lbl.setProperty("empty", "true")
         number = QLabel(str(idx + 1))  # the panel's number for the user, from 1
         number.setProperty("role", "viewerIndex")
+        number.setProperty("empty", "true")
         for label in (number, title, slice_lbl):
             label.setAlignment(Qt.AlignVCenter)
         hdr.addWidget(number)
@@ -374,6 +388,7 @@ class CentralDisplayAreaWidget(QWidget):
             slider=slider,
             title_label=title,
             slice_label=slice_lbl,
+            number_label=number,
             loading_overlay=overlay,
         )
 
@@ -458,7 +473,7 @@ class CentralDisplayAreaWidget(QWidget):
         # After the slice: the linked view is found on the panel's slice of the new series.
         self._panels[panel_idx].viewer.new_series(self._view_of(panel_idx))
 
-        self._panels[panel_idx].title_label.setText(series_key)
+        self._set_title(self._panels[panel_idx], series_key)
         self._update_panel(panel_idx)
         self._show_cine_time_if_unseen()
         self._show_selected()
@@ -532,7 +547,7 @@ class CentralDisplayAreaWidget(QWidget):
         """Empty, with the series that it shows once that series has loaded."""
         self.set_panel_empty(panel_idx)
         if 0 <= panel_idx < self.n_panels:
-            self._panels[panel_idx].title_label.setText(f"{series_key} · loading…")
+            self._set_title(self._panels[panel_idx], f"{series_key} · loading…")
 
     def is_panel_empty(self, panel_idx: int) -> bool:
         return 0 <= panel_idx < self.n_panels and self._panel_series_key[panel_idx] is None
@@ -543,7 +558,7 @@ class CentralDisplayAreaWidget(QWidget):
         self._panel_series_key[panel_idx] = None
         self._release_frame(panel_idx)
         p = self._panels[panel_idx]
-        p.title_label.setText(_EMPTY_TITLE)
+        self._set_title(p, _EMPTY_TITLE)
         p.slice_label.setText("")
         p.slider.setEnabled(False)
         p.slider.setVisible(False)

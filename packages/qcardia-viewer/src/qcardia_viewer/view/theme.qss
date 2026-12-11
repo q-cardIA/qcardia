@@ -430,18 +430,18 @@ QGraphicsView[role="imageViewport"]:disabled { background-color: @bg1; }
 QLabel[role="viewerTitle"] {
 	color: @overlay;
 	font-size: @fs_body;
-	font-weight: 600;
 }
 QLabel[role="viewerMeta"] {
 	color: @overlay_dim;
 	font-size: @fs_small;
 }
-
 QLabel[role="viewerIndex"] {
 	color: @overlay;
 	font-size: @fs_body;
-	font-weight: 600;
 }
+/* An empty panel keeps the quiet grey labels. */
+QLabel[role="viewerTitle"][empty="true"], QLabel[role="viewerIndex"][empty="true"] { color: @text_muted; }
+QLabel[role="viewerMeta"][empty="true"] { color: @text_faint; }
 
 QLabel[role="divider"] {
 	background-color: @bg0;
