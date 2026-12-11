@@ -10,8 +10,9 @@ selects the architecture:
       nr_output_classes: 4
       nr_output_scales: -1
 
-For `encoder_mlp2d`, `channels_list` is the encoder and `mlp_channels_list` the MLP
-head.
+The keys of the U-Net backbone are flat and mean the same in every model. Each
+added component has its own block, such as `mlp` (with `channels_list`) for
+`encoder_mlp2d`.
 """
 
 from collections.abc import Mapping
@@ -23,10 +24,10 @@ _OLD_SECTIONS = {
         "  nr_output_classes: 4\n  nr_output_scales: -1",
     ),
     "encoder": (
-        "Rename 'encoder:' to 'model:', add 'name: encoder_mlp2d', and move "
-        "'mlp.channels_list' to 'model.mlp_channels_list'.",
+        "Rename 'encoder:' to 'model:', add 'name: encoder_mlp2d', and move the "
+        "'mlp' section into 'model'.",
         "model:\n  name: encoder_mlp2d\n  nr_image_channels: 1\n"
-        "  channels_list: [...]\n  mlp_channels_list: [...]",
+        "  channels_list: [...]\n  mlp:\n    channels_list: [...]",
     ),
 }
 

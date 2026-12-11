@@ -9,10 +9,11 @@ model:
   - 512
   - 512
   - 512
-  mlp_channels_list:
-  - 512
-  - 512
-  - 512
+  mlp:
+    channels_list:
+    - 512
+    - 512
+    - 512
 
 
 loss:
