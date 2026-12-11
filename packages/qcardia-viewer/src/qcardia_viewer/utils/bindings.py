@@ -35,6 +35,7 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "zoom_out": ("Zoom out", "key"),
     "rotate_left": ("Rotate the image 90 degrees left", "key"),
     "rotate_right": ("Rotate the image 90 degrees right", "key"),
+    "reset": ("Reset zoom, pan and rotation of a panel", "key"),
     "link": ("Link zoom, pan and scrolling of a panel", "key"),
     "own_frame": ("Own time frame for a panel (e.g. ED next to ES)", "key"),
     "contours": ("Show / hide contours in a panel", "key"),
@@ -47,7 +48,7 @@ _KEYS = {
     "frame_prev": "Left", "frame_next": "Right", "play": "Space",
     "zoom_in": "+", "zoom_out": "-", "link": "L", "own_frame": "T", "contours": "C", "crosshair_toggle": "X",
     "sax_planes_toggle": "P",
-    "rotate_left": "Ctrl+Left", "rotate_right": "Ctrl+Right",
+    "rotate_left": "Ctrl+Left", "rotate_right": "Ctrl+Right", "reset": "0",
 }
 # Cardiac: left stays free for crosshair and contours, right-drag windows (Medis, QMass, Segment).
 # PACS: left-drag windows, right-drag zooms (OHIF, Horos).
