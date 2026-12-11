@@ -336,7 +336,7 @@ class CentralDisplayAreaWidget(QWidget):
         grid.setContentsMargins(0, 0, 0, 0)
 
         hdr = QHBoxLayout()
-        hdr.setContentsMargins(6, 3, 6, 3)
+        hdr.setContentsMargins(10, 3, 6, 3)
         hdr.setSpacing(6)
         title = QLabel(_EMPTY_TITLE)
         title.setProperty("empty", "true")
