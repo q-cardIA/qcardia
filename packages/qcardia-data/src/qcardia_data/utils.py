@@ -130,3 +130,27 @@ def load_file(file_path: Path):
 
 def read_dataset_csv(csv_path):
     return pd.read_csv(csv_path, index_col=0, dtype={"SubjectID": str})
+
+
+def evenly_spaced_idxs(nr_available: int, nr_select: int) -> torch.Tensor:
+    """Return the indices of a fixed number of approximately evenly spaced items.
+
+    Each available item is a cell of equal width, so the full range goes from the
+    start of the first item to the end of the last item. This range is split into
+    nr_select equally sized intervals, and the item at the center of each interval is
+    selected. For example, with nr_select=5, the items at 10%, 30%, 50%, 70%, and 90%
+    of the range are selected, e.g. [1, 3, 5, 7, 9] for 10 available items. This gives
+    the same indices as torch.nn.functional.interpolate with mode="nearest-exact".
+
+    When nr_available is equal to or larger than nr_select, all indices are unique.
+    When nr_available is smaller than nr_select, the result contains duplicate indices.
+
+    Args:
+        nr_available: The number of items to select from.
+        nr_select: The number of items to select.
+
+    Returns:
+        A long tensor with nr_select indices in ascending order.
+    """
+    # floor((i + 0.5) * nr_available / nr_select), multiplied by 2 to only use integers
+    return (2 * torch.arange(nr_select) + 1) * nr_available // (2 * nr_select)
