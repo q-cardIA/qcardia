@@ -95,8 +95,8 @@ def test_short_axis_slices_on_the_long_axis(display):
     items = display._panels[1].viewer._stack_items
     assert shown == [True] and len(items) == 3 and all(item.isVisible() for item, _ in items)
     assert sorted(round(item.line().y1(), 3) for item, _ in items) == [0.5, 10.5, 20.5]
-    widths = {round(item.line().y1(), 3): item.pen().width() for item, _ in items}
-    assert widths == {0.5: 1, 10.5: 2, 20.5: 1}  # the current slice thicker
+    widths = {round(item.line().y1(), 3): item.pen().widthF() for item, _ in items}
+    assert widths == {0.5: 0.5, 10.5: 1.0, 20.5: 0.5}  # the current slice thicker
     assert display._panels[0].viewer._stack_items == []  # none in the short axis itself
     display._on_viewer_action(1, "sax_planes_toggle", 0)
     assert not any(item.isVisible() for item, _ in display._panels[1].viewer._stack_items)
