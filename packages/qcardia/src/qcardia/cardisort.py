@@ -216,7 +216,7 @@ def _is_skipped_image(ds: pydicom.Dataset) -> bool:
 
 
 def load_series_datasets(sequence_dir: Path) -> list[pydicom.Dataset]:
-    """The DICOM datasets of a sequence directory, ordered by InstanceNumber.
+    """Load the DICOM datasets of a sequence directory, ordered by InstanceNumber.
 
     Instances that the classifier must not see are left out, see
     _is_skipped_image. A directory holding only those gives an empty list, and
