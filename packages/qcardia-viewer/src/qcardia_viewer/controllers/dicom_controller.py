@@ -39,6 +39,7 @@ class DICOMController:
         self.view.reclassify_requested_signal.connect(self.reassign_series)
         self.view.zoom_requested.connect(self.zoom_all)
         self.view.contours_requested.connect(self.show_contours_everywhere)
+        self.view.linking_requested.connect(self.link_everywhere)
         self.view.window_requested.connect(self.window_everywhere)
         self.view.phase_requested.connect(self.go_to_phase)
         self.view.panels_moved.connect(self._move_waiting)
@@ -312,6 +313,13 @@ class DICOMController:
         if mode == "roi" and not done:
             self.view.show_info("Zoom to Heart", "No panel shows a segmented series or one of its plane. "
                                 "Segment it first (Tools > Predict Labels).")
+
+    def link_everywhere(self, kind: str, on: bool):
+        """kind "slices": link or unlink zoom, pan and scrolling; "time": sync or unsync the frames."""
+        if kind == "slices":
+            self._widget.set_all_linked(on)
+        else:
+            self._widget.set_all_time_synced(on)
 
     def show_contours_everywhere(self, shown: bool):
         """With shown, series without a segmentation are segmented (or read from the cache) first."""
