@@ -321,8 +321,8 @@ class CentralDisplayAreaWidget(QWidget):
         grid.setContentsMargins(0, 0, 0, 0)
 
         hdr = QHBoxLayout()
-        hdr.setContentsMargins(6, 4, 6, 4)
-        hdr.setSpacing(8)
+        hdr.setContentsMargins(6, 3, 6, 3)
+        hdr.setSpacing(6)
         title = QLabel(_EMPTY_TITLE)
         title.setProperty("role", "viewerTitle")
         title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # clip, never widen the grid
@@ -330,6 +330,8 @@ class CentralDisplayAreaWidget(QWidget):
         slice_lbl.setProperty("role", "viewerMeta")
         number = QLabel(str(idx + 1))  # the panel's number for the user, from 1
         number.setProperty("role", "viewerIndex")
+        for label in (number, title, slice_lbl):
+            label.setAlignment(Qt.AlignVCenter)
         hdr.addWidget(number)
         hdr.addWidget(title, 1)
         hdr.addWidget(slice_lbl)
@@ -1198,9 +1200,9 @@ class CentralDisplayAreaWidget(QWidget):
 def _make_divider(horizontal: bool) -> QLabel:
     div = QLabel()
     if horizontal:
-        div.setFixedHeight(3)
+        div.setFixedHeight(2)
     else:
-        div.setFixedWidth(3)
+        div.setFixedWidth(2)
     div.setProperty("role", "divider")
     return div
 
