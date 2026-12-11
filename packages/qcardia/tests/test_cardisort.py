@@ -130,7 +130,7 @@ def test_cluster_keeps_a_directory_without_a_time_in_place():
 
 
 def test_group_sequence_dirs_groups_the_parts_of_one_siemens_acquisition(tmp_path):
-    common = {"ProtocolName": "Perfusion", "FrameOfReferenceUID": "1.2.3"}
+    common = {"ProtocolName": "Perfusion"}
     aif = _write_series_dir(
         tmp_path, "aif", SeriesNumber=12, AcquisitionTime="100000.0", **common
     )
@@ -141,7 +141,7 @@ def test_group_sequence_dirs_groups_the_parts_of_one_siemens_acquisition(tmp_pat
 
 
 def test_group_sequence_dirs_splits_a_repeat_of_the_same_protocol(tmp_path):
-    common = {"ProtocolName": "Aortic Flow", "FrameOfReferenceUID": "1.2.3"}
+    common = {"ProtocolName": "Aortic Flow"}
     first = _write_series_dir(
         tmp_path, "flow", SeriesNumber=4, AcquisitionTime="100000.0", **common
     )
@@ -151,28 +151,8 @@ def test_group_sequence_dirs_splits_a_repeat_of_the_same_protocol(tmp_path):
     assert group_sequence_dirs([first, repeat]) == [[first], [repeat]]
 
 
-def test_group_sequence_dirs_splits_on_the_frame_of_reference(tmp_path):
-    before = _write_series_dir(
-        tmp_path,
-        "before",
-        SeriesNumber=4,
-        AcquisitionTime="100000.0",
-        ProtocolName="Cine SAX",
-        FrameOfReferenceUID="1.2.3",
-    )
-    after = _write_series_dir(
-        tmp_path,
-        "after",
-        SeriesNumber=5,
-        AcquisitionTime="100002.0",
-        ProtocolName="Cine SAX",
-        FrameOfReferenceUID="4.5.6",
-    )
-    assert group_sequence_dirs([before, after]) == [[before], [after]]
-
-
 def test_group_sequence_dirs_leaves_other_vendors_alone(tmp_path):
-    common = {"ProtocolName": "Cine SAX", "FrameOfReferenceUID": "1.2.3"}
+    common = {"ProtocolName": "Cine SAX"}
     first = _write_series_dir(
         tmp_path,
         "philips_1",

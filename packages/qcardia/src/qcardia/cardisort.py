@@ -123,27 +123,22 @@ SIEMENS_SEPARATE_DESCRIPTION_PART = "_map"
 SIEMENS_SEPARATE_DESCRIPTION_ENDINGS = ("seg", "rr")
 
 
-def _siemens_group_key(
-    header: pydicom.Dataset, sequence_dir: Path
-) -> tuple[str, str, str]:
+def _siemens_group_key(header: pydicom.Dataset, sequence_dir: Path) -> tuple[str, str]:
     """Return the key that puts the Siemens series of one acquisition in one group.
 
-    The FrameOfReferenceUID, the ProtocolName, and the marker of a derived series
-    (see SIEMENS_SEPARATE_DESCRIPTION_PART), so derived series form their own
-    group. The FrameOfReferenceUID separates two acquisitions that share a
-    protocol but were planned on different geometry, e.g. after the patient was
-    repositioned. It is not enough on its own, because unrelated acquisitions of
-    one exam share it.
+    The ProtocolName, and the marker of a derived series (see
+    SIEMENS_SEPARATE_DESCRIPTION_PART), so derived series form their own group.
+    A repeat of the protocol later in the exam is split off by acquisition time,
+    see _cluster_by_acquisition_time.
     """
-    frame_of_reference = str(getattr(header, "FrameOfReferenceUID", "") or "")
     protocol = str(getattr(header, "ProtocolName", "")) or sequence_dir.name
     description = str(getattr(header, "SeriesDescription", "")).strip().lower()
     if SIEMENS_SEPARATE_DESCRIPTION_PART in description:
-        return frame_of_reference, protocol, SIEMENS_SEPARATE_DESCRIPTION_PART
+        return protocol, SIEMENS_SEPARATE_DESCRIPTION_PART
     for ending in SIEMENS_SEPARATE_DESCRIPTION_ENDINGS:
         if description.endswith(ending):
-            return frame_of_reference, protocol, ending
-    return frame_of_reference, protocol, ""
+            return protocol, ending
+    return protocol, ""
 
 
 def read_series_header(sequence_dir: Path) -> pydicom.Dataset | None:
@@ -268,7 +263,7 @@ def group_sequence_dirs(sequence_dirs: list[Path]) -> list[list[Path]]:
     A Philips or GE directory is one series and is classified alone. Siemens
     stores the parts of one acquisition (e.g. the AIF, LR and MoCo series of a
     perfusion run) as separate series with the same ProtocolName, so Siemens
-    directories are grouped by FrameOfReferenceUID and ProtocolName and ordered
+    directories are grouped by ProtocolName and ordered
     by series number. Derived series (see SIEMENS_SEPARATE_DESCRIPTION_PART) form
     a group of their own within their protocol. Each group is then split where
     the acquisition times step (see _cluster_by_acquisition_time), so a repeat of
