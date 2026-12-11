@@ -11,23 +11,16 @@ A PyTorch based library to build and handle medical imaging model pipelines. Can
 #### Environment and PyTorch
 It is recommended to make a new environment (tested for Python 3.11.9) and first installing PyTorch and checking GPU availability. It is recommended to install the PyTorch version the package was tested for ([PyTorch 2.3.1](https://pytorch.org/get-started/previous-versions/#v231)), which should limit warnings or unexpected behaviours. Alternatively, installation instructions for the latest stable PyTorch version can also be found in [their "get started" guide](https://pytorch.org/get-started/locally/).
 
-#### Stable version of `qcardia-models`
+#### Latest version of `qcardia-models`
 Install from GitHub using pip to get the latest version:
 ```
-pip install git+https://github.com/q-cardIA/qcardia-models
+pip install "git+https://github.com/q-cardIA/qcardia#subdirectory=packages/qcardia-models"
 ```
-
-Or if you want a specific version, include the release version in the link, e.g.:
-```
-pip install git+https://github.com/q-cardIA/qcardia-models@v1.0.0
-```
-
-Available versions can be found in the [releases tab](https://github.com/q-cardIA/qcardia-models/releases), where the release [tags](https://github.com/q-cardIA/qcardia-models/tags) are used in the install command.
 
 #### Editable version of `qcardia-models`
 You can install a local copy in `editable` mode to make changes to the package that instantly get reflected in your environment. After getting a local copy (download/clone/fork), install using:
 ```
-pip install -e "path/to/qcardia-models"
+pip install -e "path/to/qcardia/packages/qcardia-models"
 ```
 (It may be neccessary to first upgrade pip using `python3 -m pip install --upgrade pip`)
 
@@ -55,6 +48,6 @@ encodermlp_model = EncoderMLP2d(
 
 You can take a look in the demo folder for the included demo notebooks for more information and examples. Tutorials for each component of `qcardia-models` in isolation can be found in the `demo/tutorial.ipynb` notebook. The `demo/model_visualization.ipynb` notebook visualizes two available models and their components (requires the `torchview` package, see notebook for instructions).
 
-The `demo/train_demo.py` training script showcases a bare-bones example of training a model. The training demo uses our [qcardia-data](https://github.com/q-cardIA/qcardia-data) package to get training data, but other data(loaders) can also be used. To find the config files, the training demo script assumes a main/root package folder level current working directory (i.e. parent folder of demo folder), while the demo notebooks assume the demo folder (where the notebooks are located) as the current working directory. Make sure to update your file/folder hierarchy and current working directories when running scripts/notebooks that cannot find config files, or change config paths in the code directly to reflect the correct (global) path of the config.
+The `demo/train_demo.py` training script showcases a bare-bones example of training a model. The training demo uses our [qcardia-data](https://github.com/q-cardIA/qcardia/tree/main/packages/qcardia-data) package to get training data, but other data(loaders) can also be used. To find the config files, the training demo script assumes a main/root package folder level current working directory (i.e. parent folder of demo folder), while the demo notebooks assume the demo folder (where the notebooks are located) as the current working directory. Make sure to update your file/folder hierarchy and current working directories when running scripts/notebooks that cannot find config files, or change config paths in the code directly to reflect the correct (global) path of the config.
 
 For more advanced training scripts, you can look at our [ssp-cmr-cine-segmentation](https://github.com/q-cardIA/ssp-cmr-cine-segmentation) repository, showcasing baseline training from scratch, as well as self-supervised pretraining.
