@@ -77,6 +77,7 @@ class CustomQGraphicsView(QGraphicsView):
     contours_updated = Signal(list)
     action_requested = Signal(str, int)  # ("slice"|"frame", step), or (first|last|play|reset|link|own_frame|contours, 0)
     window_dragged = Signal(float, float)  # screen pixels moved (dx, dy)
+    rotation_changed = Signal(float)  # degrees, clockwise, after the user turned the image
     view_changed = Signal(float, float, float)
     focused = Signal()
 
@@ -243,22 +244,16 @@ class CustomQGraphicsView(QGraphicsView):
         if not self.image_2d_w or not self.image_2d_h:
             return
         view = self.viewport()
-        width, height = self.turned(self.image_2d_w, self.image_2d_h)
-        fit = min(view.width() / width, view.height() / height)
+        # The fit ignores the rotation, so turning never zooms: the corners of the image leave the panel.
+        fit = min(view.width() / self.image_2d_w, view.height() / self.image_2d_h)
         if self._frame is not None:
             (x0, y0, x1, y1), cover = self._frame
-            box_w, box_h = self.turned(x1 - x0, y1 - y0)
-            scale = (max if cover else min)(view.width() / box_w, view.height() / box_h)
+            scale = (max if cover else min)(view.width() / (x1 - x0), view.height() / (y1 - y0))
             self._zoom, self._center = scale / max(fit, 1e-6), QPointF((x0 + x1) / 2, (y0 + y1) / 2)
         self._actual_scale = max(fit, 1e-6) * self._zoom
         self.setTransform(QTransform().scale(self._actual_scale, self._actual_scale).rotate(self._rotation))
         self.centerOn(self.__view_center())
         self.__refresh_pen_widths()
-
-    def turned(self, width: float, height: float) -> tuple[float, float]:
-        """The width and height on screen of an image box of this size, as the image is turned."""
-        c, s = abs(cos(radians(self._rotation))), abs(sin(radians(self._rotation)))
-        return width * c + height * s, width * s + height * c
 
     def __px(self) -> float:
         """Image pixels per screen pixel."""
@@ -289,7 +284,9 @@ class CustomQGraphicsView(QGraphicsView):
         center = self.__view_center()
         return self._zoom, center.x() / self.image_2d_w - 0.5, center.y() / self.image_2d_h - 0.5
 
-    def set_view(self, view: tuple[float, float, float] | None):
+    def set_view(self, view: tuple[float, float, float] | None, rotation: float | None = None):
+        if rotation is not None:
+            self._rotation = rotation % 360
         self._fit_view, self._frame = view, None
         if self.image_2d_w and not self._needs_fit:
             self.__show_fit_view()
@@ -313,18 +310,24 @@ class CustomQGraphicsView(QGraphicsView):
         angle = self._rotate_from + 0.5 * dx
         self._rotation = (round(angle / 15) * 15 if snap else angle) % 360
         self.__apply_view()
-        self.__emit_view()
+        self.rotation_changed.emit(self._rotation)
 
     def rotate_by(self, degrees: float):
         """Turn the image clockwise about the centre of the panel."""
         self._rotation = (self._rotation + degrees) % 360
         self.__apply_view()
-        self.__emit_view()
+        self.rotation_changed.emit(self._rotation)
+
+    def set_rotation(self, degrees: float):
+        """Turn to this angle, as a linked panel does; no signal, the panel that was turned has sent it."""
+        self._rotation = degrees % 360
+        self.__apply_view()
 
     def reset_view(self):
         self._fit_view = self._frame = None
         self._rotation = 0.0
         self.__show_fit_view()
+        self.rotation_changed.emit(0.0)
         self.__emit_view()
 
     def frame(self, box: tuple[float, float, float, float] | None, cover: bool = False):
@@ -339,7 +342,9 @@ class CustomQGraphicsView(QGraphicsView):
         self._frame, self._zoom = None, zoom
         self.__apply_view()
 
-    def new_series(self, view: tuple[float, float, float] | None = None):
+    def new_series(self, view: tuple[float, float, float] | None = None, rotation: float | None = None):
+        if rotation is not None:
+            self._rotation = rotation % 360
         self._needs_fit, self._fit_view, self._frame = True, view, None
 
     def __pan(self, delta):

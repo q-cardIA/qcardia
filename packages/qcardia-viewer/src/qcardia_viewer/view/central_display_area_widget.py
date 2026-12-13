@@ -104,6 +104,7 @@ class CentralDisplayAreaWidget(QWidget):
         self._panel_depth: list[int] = []
         self._panel_linked: list[bool] = []
         # Per linked plane: the last view as its panel had it, and in patient coordinates (see _physical).
+        self._group_rotation: dict[tuple[str, str], float] = {}  # the angle the linked panels of a plane share
         self._group_views: dict[tuple[str, str], tuple[tuple[float, float, float], tuple | None]] = {}
         self._panel_contours: list[bool] = []  # show the segmentation in this panel
         self._panel_window: list[tuple[float, float] | None] = []  # a panel's own window, else its series'
@@ -274,7 +275,7 @@ class CentralDisplayAreaWidget(QWidget):
             if self._panel_series_key[i] is not None:
                 # Rebuilt panels start with the empty title.
                 self._panels[i].title_label.setText(self._panel_series_key[i])
-                self._panels[i].viewer.new_series(self._view_of(i))
+                self._panels[i].viewer.new_series(self._view_of(i), self._rotation_of(i))
                 self._update_panel(i)
         self._show_cine_time_if_unseen()
         self._selected = moves.get(self._selected)
@@ -336,6 +337,7 @@ class CentralDisplayAreaWidget(QWidget):
         viewer.action_requested.connect(lambda a, n, i=idx: self._on_viewer_action(i, a, n))
         viewer.window_dragged.connect(lambda dx, dy, i=idx: self._on_window_drag(i, dx, dy))
         viewer.view_changed.connect(lambda *view, i=idx: self._on_view_changed(i, view))
+        viewer.rotation_changed.connect(lambda angle, i=idx: self._on_rotation_changed(i, angle))
         viewer.focused.connect(lambda i=idx: self._select_time_axis(i))
 
         vbox.addLayout(hdr)
@@ -379,6 +381,7 @@ class CentralDisplayAreaWidget(QWidget):
             store.clear()
         self._world_crosshair = None
         self._group_views.clear()
+        self._group_rotation.clear()
         self._time_index.clear()
         self._time_axis = CINE_TIME_AXIS
 
@@ -433,7 +436,7 @@ class CentralDisplayAreaWidget(QWidget):
         self._set_slice(panel_idx, n // 2 if slice_idx is None else min(slice_idx, max(0, n - 1)))
         self._panel_depth[panel_idx] = self._panel_slice_idx[panel_idx]
         # After the slice: the linked view is found on the panel's slice of the new series.
-        self._panels[panel_idx].viewer.new_series(self._view_of(panel_idx))
+        self._panels[panel_idx].viewer.new_series(self._view_of(panel_idx), self._rotation_of(panel_idx))
 
         self._panels[panel_idx].title_label.setText(series_key)
         self._update_panel(panel_idx)
@@ -475,6 +478,7 @@ class CentralDisplayAreaWidget(QWidget):
             else:
                 viewer.set_zoom(percent / 100)
             self._group_views.pop(self._group(i), None)  # a series dropped in later starts fitted
+            self._group_rotation.pop(self._group(i), None)
             done.append(i)
         if mode == "roi":  # one framing per linked plane, the first panel's, so perfusion and LGE match
             for group in {self._group(i) for i in done if self._panel_linked[i]}:
@@ -1020,8 +1024,19 @@ class CentralDisplayAreaWidget(QWidget):
     def _fit_scale(self, panel_idx: int, geom) -> float:
         """Screen pixels per image pixel with the whole image in the panel (as CustomQGraphicsView fits it)."""
         viewer = self._panels[panel_idx].viewer
-        width, height = viewer.turned(geom.n_cols, geom.n_rows)
-        return max(min(viewer.viewport().width() / width, viewer.viewport().height() / height), 1e-6)
+        return max(min(viewer.viewport().width() / geom.n_cols, viewer.viewport().height() / geom.n_rows), 1e-6)
+
+    def _rotation_of(self, panel_idx: int) -> float | None:
+        """The angle the panel's linked plane has been turned to; None if it is unlinked or was never turned."""
+        return self._group_rotation.get(self._group(panel_idx)) if self._panel_linked[panel_idx] else None
+
+    def _on_rotation_changed(self, source: int, angle: float):
+        group = self._group(source)
+        if self._panel_linked[source] and group:
+            self._group_rotation[group] = angle
+            for i in self._linked_with(source):
+                if i != source:
+                    self._panels[i].viewer.set_rotation(angle)
 
     def _on_view_changed(self, source: int, view: tuple[float, float, float]):
         group = self._group(source)
@@ -1087,7 +1102,7 @@ class CentralDisplayAreaWidget(QWidget):
             linked = self._panel_linked[panel_idx] = not self._panel_linked[panel_idx]
             self._sync_toggles(panel_idx)
             if linked:
-                self._panels[panel_idx].viewer.set_view(self._view_of(panel_idx))
+                self._panels[panel_idx].viewer.set_view(self._view_of(panel_idx), self._rotation_of(panel_idx))
         elif action == "own_frame" and self._panel_time_axis(panel_idx):
             if self._panel_time[panel_idx]:
                 self._release_frame(panel_idx)  # back on the others' frame

@@ -24,13 +24,20 @@ def panel():
     return panel
 
 
-def test_quarter_turn_is_clockwise_and_refits(panel):
+def test_quarter_turn_is_clockwise_and_does_not_zoom(panel):
     scale = panel.transform().m11()
     panel.rotate_by(90)
     turned = panel.transform()
     edge = turned.map(QPointF(1, 0))  # the right edge goes down
-    assert (edge.x(), edge.y()) == pytest.approx((0, scale / 2), abs=1e-6)
-    assert turned.m12() == pytest.approx(scale / 2)  # the wide image is now tall, so it is half as large
+    assert (edge.x(), edge.y()) == pytest.approx((0, scale), abs=1e-6)
+    assert turned.m12() == pytest.approx(scale)  # the same scale: the corners leave the panel
+
+
+def test_turning_to_any_angle_keeps_the_scale(panel):
+    scale = panel.transform().m11()
+    for angle in (30, 45, 100):
+        panel.set_rotation(angle)
+        assert panel._actual_scale == pytest.approx(scale)
 
 
 def test_reset_view_removes_the_rotation(panel):
@@ -66,8 +73,28 @@ def test_shift_held_before_the_press_still_starts_a_rotate_drag(panel, monkeypat
     assert panel._drag == "rotate"
 
 
-def test_rotating_reports_the_new_view(panel):
+def test_rotating_reports_the_angle(panel):
     seen = []
-    panel.view_changed.connect(lambda *view: seen.append(view))
+    panel.rotation_changed.connect(seen.append)
     panel.rotate_by(90)
-    assert seen  # linked panels convert the view from the new scale
+    panel.reset_view()
+    assert seen == [90.0, 0.0]
+
+
+def test_linked_panels_turn_together_and_an_unlinked_one_stays():
+    from qcardia_viewer.view.central_display_area_widget import CentralDisplayAreaWidget
+    from PySide6.QtWidgets import QWidget
+    QApplication.instance() or QApplication([])
+    display = CentralDisplayAreaWidget(QWidget())
+    display.set_grid_size(1, 3)
+    for i, key in enumerate(("CINE_SAX", "LGE_SAX", "CINE_2CH")):
+        display.register_series(key, np.zeros((2, 16, 16), np.float32), False, (100.0, 200.0))
+        display.set_panel_series(i, key)
+    sax, lge, lax = (display._panels[i].viewer for i in range(3))
+    sax.rotate_by(30)
+    assert lge._rotation == pytest.approx(30) and lax._rotation == 0  # same plane only
+    display._on_viewer_action(1, "link", 0)  # unlink the LGE
+    sax.rotate_by(30)
+    assert lge._rotation == pytest.approx(30) and sax._rotation == pytest.approx(60)
+    display.set_panel_series(2, "LGE_SAX")  # a linked panel dropped into the plane takes its angle
+    assert display._panels[2].viewer._rotation == pytest.approx(60)
