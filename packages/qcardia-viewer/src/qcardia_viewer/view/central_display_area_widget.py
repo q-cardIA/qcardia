@@ -217,6 +217,10 @@ class CentralDisplayAreaWidget(QWidget):
                 self._layout.addWidget(p.container, 2 * r, 2 * c, 2 * h - 1, 2 * w - 1)
         for divider in self._dividers:
             divider.setVisible(self._focused is None)
+        if self._focused is None:  # the hidden panels skipped their updates
+            for i in range(self.n_panels):
+                self._update_panel(i)
+            self._show_crosshairs()
 
     @property
     def split(self) -> tuple[int, int, int, int] | None:
@@ -304,6 +308,8 @@ class CentralDisplayAreaWidget(QWidget):
                 self._update_panel(i)
         self._show_cine_time_if_unseen()
         self._selected = moves.get(self._selected)
+        for i, panel in enumerate(self._panels):  # the rebuilt viewers start unselected
+            panel.viewer.set_selected(i == self._selected)
         self._show_selected()
         self._show_crosshairs()  # the panels above used the selected panel of the old layout
         self.panels_moved.emit(moves)
@@ -902,9 +908,13 @@ class CentralDisplayAreaWidget(QWidget):
 
     # ── Panel rendering ───────────────────────────────────────────────────
 
+    def _is_hidden(self, panel_idx: int) -> bool:
+        """Another panel fills the area (focus mode)."""
+        return self._focused not in (None, panel_idx)
+
     def _update_panel(self, panel_idx: int, contours: bool = True):
         key = self._panel_series_key[panel_idx]
-        if key is None:
+        if key is None or self._is_hidden(panel_idx):
             return
         p = self._panels[panel_idx]
         axis = self._panel_axis[panel_idx]
@@ -937,7 +947,7 @@ class CentralDisplayAreaWidget(QWidget):
             point = src_geom.pixel_to_world((src_geom.n_rows - 1) / 2, (src_geom.n_cols - 1) / 2,
                                             self._panel_slice_idx[source])
         for i, panel in enumerate(self._panels):
-            if self._panel_series_key[i] is None:
+            if self._panel_series_key[i] is None or self._is_hidden(i):
                 continue
             geom = self._transverse_geometry(i)
             if geom is None or point is None:

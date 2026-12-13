@@ -48,3 +48,19 @@ def test_new_layout_leaves_focus(display):
     display.set_grid_size(2, 2)
     QApplication.processEvents()
     assert all(p.container.isVisibleTo(display) for p in display._panels)
+
+
+def test_selection_outline_survives_a_layout_change(display):
+    display._select_time_axis(0)
+    display.set_grid_size(2, 1)
+    assert display._panels[display._selected].viewer._selected
+
+
+def test_hidden_panels_skip_updates_and_catch_up(display):
+    display.toggle_focus(0)
+    calls = []
+    display._panels[1].viewer.update_slice_view = lambda *a: calls.append(1)
+    display._update_panel(1)
+    assert calls == []
+    display.toggle_focus(0)
+    assert calls == [1]
