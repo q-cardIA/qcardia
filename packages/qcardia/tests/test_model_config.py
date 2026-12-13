@@ -115,3 +115,15 @@ def test_model_loader(tmp_path):
         load_model_from_config({**OLD_UNET, "data": DATA}, tmp_path)
     with pytest.raises(ValueError, match="'unet'"):
         determine_model_type(OLD_UNET)
+
+
+def test_series_reads_a_wandb_wrapped_config(tmp_path):
+    (tmp_path / "files").mkdir()
+    path = tmp_path / "files" / "config.yaml"
+    wrapped = {key: {"desc": None, "value": value} for key, value in NEW.items()}
+    path.write_text(yaml.safe_dump(wrapped))
+    BaseSeries._get_config(None, tmp_path)
+    wrapped_old = {key: {"desc": None, "value": v} for key, v in OLD_UNET.items()}
+    path.write_text(yaml.safe_dump(wrapped_old))
+    with pytest.raises(ValueError, match="'unet'"):
+        BaseSeries._get_config(None, tmp_path)

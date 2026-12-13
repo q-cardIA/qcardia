@@ -6,6 +6,7 @@ import yaml
 from tqdm import tqdm
 
 from qcardia_data import DataModule
+from qcardia_models.config import get_model_config
 from qcardia_models.losses import DiceCELoss
 from qcardia_models.models import UNet2d
 from qcardia_models.utils import seed_everything
@@ -17,6 +18,7 @@ def main():
     # settings, as well as paths to data.
     config_path = Path("demo/train-demo-config.yaml")
     config = yaml.load(Path.open(config_path), Loader=yaml.FullLoader)
+    get_model_config(config)  # raises with conversion guidance for an old layout
 
     # seed for reproducibility
     seed_everything(config["experiment"]["seed"])

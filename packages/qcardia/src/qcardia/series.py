@@ -41,6 +41,7 @@ from qcardia.inference import (
     load_model_from_config,
     resolve_lax_model_path,
 )
+from qcardia.inference.config_handler import unwrap_wandb_config
 from qcardia.inference.context_builder import from_slice_major_layout, to_slice_major_layout
 
 
@@ -548,7 +549,8 @@ class BaseSeries:
         ):
             if config_path.exists():
                 config = yaml.load(config_path.open(), Loader=yaml.FullLoader)
-                get_model_config(config)  # raises for the old layout
+                # raises for the old layout; the file may be WandB-wrapped
+                get_model_config(unwrap_wandb_config(config))
                 return config
         raise FileNotFoundError(
             f"No config-copy.yaml or config.yaml found in {wandb_run_path}"
