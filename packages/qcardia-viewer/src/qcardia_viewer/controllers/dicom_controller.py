@@ -333,9 +333,7 @@ class DICOMController:
 
     def window_everywhere(self, mode: str):
         if mode == "reset":
-            for key in self.model.series:
-                if self._widget.is_series_registered(key):
-                    self._widget.set_window(key, self._widget.window(key, default=True))
+            self._widget.reset_windows()
             return
         seg = self.segmentation_for("LGE_SAX") if self._widget.is_series_registered("LGE_SAX") else None
         window = null_myocardium_window(self._widget.volume("LGE_SAX"), seg) if seg is not None else None

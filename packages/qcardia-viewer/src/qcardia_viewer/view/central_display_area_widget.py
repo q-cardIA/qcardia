@@ -41,6 +41,7 @@ class _Panel:
 
 
 CINE_TIME_AXIS = "CINE"
+_SHARED_WINDOW_FAMILIES = ("CINE", "LGE")  # series of one family show with one window
 
 
 class _PanelDropContainer(QWidget):
@@ -592,9 +593,22 @@ class CentralDisplayAreaWidget(QWidget):
             self._refresh_images(key)
 
     def _sequence(self, series_key: str) -> list[str]:
-        """The series of one sequence, which share a window: CINE_SAX with CINE_2CH, CINE_3CH, ..."""
-        sequence = series_key.rsplit("_", 1)[0]
-        return [key for key in self._windows if key.rsplit("_", 1)[0] == sequence]
+        """The series that share a window with series_key: the views of one cine (CINE_SAX with CINE_2CH, ...)
+        or one LGE. Every other series (flow vessels, perfusion runs, magnitudes) has its own window."""
+        family = series_key.split("_", 1)[0]
+        if family not in _SHARED_WINDOW_FAMILIES:
+            return [series_key]
+        return [key for key in self._windows if key.split("_", 1)[0] == family]
+
+    def reset_windows(self):
+        """Every series back to its own default window, and every panel back to its series' window."""
+        for key, default in self._default_windows.items():
+            if key in self._windows:
+                self._windows[key] = default
+        for i in range(self.n_panels):
+            self._panel_window[i] = None
+        for key in self._windows:
+            self._refresh_images(key)
 
     def _narrowest_width(self, series_key: str) -> float:
         return self._default_windows[series_key][1] / 100
@@ -634,14 +648,16 @@ class CentralDisplayAreaWidget(QWidget):
         self._show_cine_time_if_unseen()
 
     def set_all_linked(self, linked: bool):
-        """Link or unlink the zoom, pan and slice scrolling of every panel."""
+        """Link or unlink the zoom, pan and slice scrolling of every panel. Panels that were linked already keep
+        their view, framing included."""
+        was_linked = list(self._panel_linked)
         for i in range(self.n_panels):
             if self._panel_series_key[i]:
                 self._panel_linked[i] = linked
                 self._sync_toggles(i)
         if linked:
             for i in range(self.n_panels):
-                if self._panel_series_key[i]:
+                if self._panel_series_key[i] and not was_linked[i]:
                     self._panels[i].viewer.set_view(self._view_of(i), self._rotation_of(i))
 
     def set_all_time_synced(self, synced: bool):
@@ -1133,8 +1149,9 @@ class CentralDisplayAreaWidget(QWidget):
                 self._panel_window[panel_idx] = None
                 self._update_panel(panel_idx)
             else:
-                self._windows[key] = self._default_windows[key]
-                self._refresh_images(key)
+                for same in self._sequence(key):
+                    self._windows[same] = self._default_windows[same]
+                    self._refresh_images(same)
         elif action == "link":
             linked = self._panel_linked[panel_idx] = not self._panel_linked[panel_idx]
             self._sync_toggles(panel_idx)
