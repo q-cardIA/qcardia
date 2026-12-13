@@ -1,3 +1,4 @@
+from collections import Counter
 from pathlib import Path
 
 import pandas as pd
@@ -185,7 +186,8 @@ def reformat_cardisort(
             not split series.
 
     Raises:
-        ValueError: If max_nr_slices is smaller than 1.
+        ValueError: If max_nr_slices is smaller than 1, or if a subject folder name
+            (case-insensitive) is in more than one source folder.
         FileNotFoundError: If the series-label mapping file does not exist.
         DuplicateScanIDError: If the pixels of an NPZ subject do not agree with the
             duplicate ScanID rule. This stops the run.
@@ -227,6 +229,29 @@ def reformat_cardisort(
         msg = f"Cardisort series-label mapping file not found at '{mapping_csv_path}'"
         raise FileNotFoundError(msg)
 
+    # Check duplicate subject folders: each subject is saved in a folder with its name,
+    # thus the files of two subjects with the same name would replace each other.
+    subject_folders = [
+        subject_folder
+        for source_path in source_paths
+        for subject_folder in source_path.iterdir()
+        if subject_folder.is_dir()
+    ]
+    name_counts = Counter(
+        subject_folder.name.casefold() for subject_folder in subject_folders
+    )
+    duplicate_folders = [
+        f"{subject_folder.parent.name}/{subject_folder.name}"
+        for subject_folder in subject_folders
+        if name_counts[subject_folder.name.casefold()] > 1
+    ]
+    if duplicate_folders:
+        msg = (
+            "Cardisort subject folder names must be unique over all source folders, "
+            f"found the same name in: {duplicate_folders}"
+        )
+        raise ValueError(msg)
+
     if overwrite or not reformatted_csv.exists():
         # Full reformat: remove the existing output, then reformat all subjects.
         reformat_check(
@@ -248,7 +273,7 @@ def reformat_cardisort(
             reformatted_csv, usecols=["SubjectID"], dtype=str, keep_default_na=False
         )["SubjectID"]
     )
-    all_ids = {d.name for sp in source_paths for d in sp.iterdir() if d.is_dir()}
+    all_ids = {subject_folder.name for subject_folder in subject_folders}
     new_ids = all_ids - done_ids
 
     if not new_ids:

@@ -84,7 +84,8 @@ def _reformat_cardisort(
 
     Args:
         original_data_paths: The source folders, each with one subfolder per subject.
-            The subject folder names must be unique over all source folders.
+            The subject folder names must be unique over all source folders, which
+            reformat.reformat_cardisort checks.
         reformatted_data_path: The folder to save the reformatted data in.
         mapping_csv_path: The path of the series-label mapping file (see
             shared._build_series_label_maps).
