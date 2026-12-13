@@ -642,7 +642,7 @@ class CentralDisplayAreaWidget(QWidget):
         if linked:
             for i in range(self.n_panels):
                 if self._panel_series_key[i]:
-                    self._panels[i].viewer.set_view(self._view_of(i))
+                    self._panels[i].viewer.set_view(self._view_of(i), self._rotation_of(i))
 
     def set_all_time_synced(self, synced: bool):
         """Every panel follows the frame of its series again, or keeps the frame it shows as its own."""
