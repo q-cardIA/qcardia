@@ -23,10 +23,11 @@ class InferenceConfig:
         model = get_model_config(config)
         data = config.get("data", {})
 
-        self.nr_image_channels = model.get("nr_image_channels", 1)
-        self.channels_list = _required(model, "channels_list")
-        self.nr_classes = _required(model, "nr_output_classes")
-        self.nr_output_scales = model.get("nr_output_scales", -1)
+        unet = _required(model, "unet")
+        self.nr_image_channels = unet.get("nr_image_channels", 1)
+        self.channels_list = _required(unet, "channels_list")
+        self.nr_classes = _required(unet, "nr_output_classes")
+        self.nr_output_scales = unet.get("nr_output_scales", -1)
         self.transformer_params = model.get("transformer_params")
 
         context = data.get("context_window") or {}

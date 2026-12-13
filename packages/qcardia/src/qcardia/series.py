@@ -854,12 +854,12 @@ class CineSeries(BaseSeries):
         self.inference_dict["grid_sample_modes"] = [
             config["data"]["image_grid_sample_mode"]
         ]
-        self.inference_dict["nr_output_classes"] = config["model"]["nr_output_classes"]
+        self.inference_dict["nr_output_classes"] = config["model"]["unet"]["nr_output_classes"]
         the_model = UNet2d(
-            nr_input_channels=config["model"]["nr_image_channels"],
-            channels_list=config["model"]["channels_list"],
-            nr_output_classes=config["model"]["nr_output_classes"],
-            nr_output_scales=config["model"]["nr_output_scales"],
+            nr_input_channels=config["model"]["unet"]["nr_image_channels"],
+            channels_list=config["model"]["unet"]["channels_list"],
+            nr_output_classes=config["model"]["unet"]["nr_output_classes"],
+            nr_output_scales=config["model"]["unet"]["nr_output_scales"],
         ).to("cpu")
         model_weights = torch.load(wandb_run_path / "files" / "last_model.pt")
         the_model.load_state_dict(model_weights)
@@ -1160,12 +1160,12 @@ class LGESeries(BaseSeries):
         self.inference_dict["grid_sample_modes"] = [
             config["data"]["image_grid_sample_mode"]
         ]
-        self.inference_dict["nr_output_classes"] = config["model"]["nr_output_classes"]
+        self.inference_dict["nr_output_classes"] = config["model"]["unet"]["nr_output_classes"]
         the_model = UNet2d(
-            nr_input_channels=config["model"]["nr_image_channels"],
-            channels_list=config["model"]["channels_list"],
-            nr_output_classes=config["model"]["nr_output_classes"],
-            nr_output_scales=config["model"]["nr_output_scales"],
+            nr_input_channels=config["model"]["unet"]["nr_image_channels"],
+            channels_list=config["model"]["unet"]["channels_list"],
+            nr_output_classes=config["model"]["unet"]["nr_output_classes"],
+            nr_output_scales=config["model"]["unet"]["nr_output_scales"],
         ).to("cpu")
         model_weights = torch.load(wandb_run_path / "files" / "last_model.pt")
         the_model.load_state_dict(model_weights)

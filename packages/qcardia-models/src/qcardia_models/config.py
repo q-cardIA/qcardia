@@ -1,33 +1,37 @@
 """Run config layout for the model settings.
 
-A run config keeps the model settings in one `model` section, and `model.name`
-selects the architecture:
+A run config keeps the model settings in one `model` section. `model.name`
+selects the architecture, and each part of the model has its own block:
 
     model:
       name: unet2d                # unet2d | encoder_mlp2d
-      nr_image_channels: 1
-      channels_list: [32, 64, 128, 256, 512, 512, 512]
-      nr_output_classes: 4
-      nr_output_scales: -1
+      unet:
+        nr_image_channels: 1
+        channels_list: [32, 64, 128, 256, 512, 512, 512]
+        nr_output_classes: 4
+        nr_output_scales: -1
 
-The keys of the U-Net backbone are flat and mean the same in every model. Each
-added component has its own block, such as `mlp` (with `channels_list`) for
-`encoder_mlp2d`.
+    model:
+      name: encoder_mlp2d
+      encoder:
+        nr_image_channels: 1
+        channels_list: [32, 64, 128, 256, 512, 512, 512]
+      mlp:
+        channels_list: [512, 512, 512]
 """
 
 from collections.abc import Mapping
 
 _OLD_SECTIONS = {
     "unet": (
-        "Rename 'unet:' to 'model:' and add 'name: unet2d'.",
-        "model:\n  name: unet2d\n  nr_image_channels: 1\n  channels_list: [...]\n"
-        "  nr_output_classes: 4\n  nr_output_scales: -1",
+        "Move the 'unet' section into a 'model' section with a name.",
+        "model:\n  name: unet2d\n  unet:\n    nr_image_channels: 1\n"
+        "    channels_list: [...]\n    nr_output_classes: 4\n    nr_output_scales: -1",
     ),
     "encoder": (
-        "Rename 'encoder:' to 'model:', add 'name: encoder_mlp2d', and move the "
-        "'mlp' section into 'model'.",
-        "model:\n  name: encoder_mlp2d\n  nr_image_channels: 1\n"
-        "  channels_list: [...]\n  mlp:\n    channels_list: [...]",
+        "Move the 'encoder' and 'mlp' sections into a 'model' section with a name.",
+        "model:\n  name: encoder_mlp2d\n  encoder:\n    nr_image_channels: 1\n"
+        "    channels_list: [...]\n  mlp:\n    channels_list: [...]",
     ),
 }
 
@@ -39,14 +43,20 @@ def get_model_config(config: Mapping) -> Mapping:
         config: The run config, after any WandB unwrapping.
 
     Returns:
-        The `model` section.
+        The `model` section, with the architecture in `name` and one block for
+        each part of the model.
 
     Raises:
-        ValueError: If the config has no `model` section. For the old `unet` and
-            `encoder` sections, the message says how to convert them.
+        ValueError: If the config has no `model` section or the section has no
+            `name`. For the old `unet` and `encoder` sections, the message says
+            how to convert them.
     """
     if "model" in config:
-        return config["model"]
+        model = config["model"]
+        if "name" not in model:
+            msg = "The 'model' config section has no 'name' (for example 'unet2d')"
+            raise ValueError(msg)
+        return model
     for section, (fix, example) in _OLD_SECTIONS.items():
         if section in config:
             msg = (

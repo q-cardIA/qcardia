@@ -1,17 +1,18 @@
 model:
   name: unet2d
-  nr_image_channels: 1
-  channels_list:
-  - 32
-  - 64
-  - 128
-  - 256
-  - 512
-  - 512
-  - 512
-  nr_output_classes: 4
-  nr_output_scales: -1
   weights_path: None # provide path to weights file for model finetuning
+  unet:
+    nr_image_channels: 1
+    channels_list:
+    - 32
+    - 64
+    - 128
+    - 256
+    - 512
+    - 512
+    - 512
+    nr_output_classes: 4
+    nr_output_scales: -1
 
 
 loss:
