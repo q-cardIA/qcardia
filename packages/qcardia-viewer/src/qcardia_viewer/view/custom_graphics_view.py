@@ -495,10 +495,11 @@ class CustomQGraphicsView(QGraphicsView):
 
     def mouseDoubleClickEvent(self, event):
         in_place = (event.position() - self._press_pos).manhattanLength() <= 4
-        if event.button() == Qt.LeftButton and not self.edit_mode and in_place:
+        action = bindings.action_for(bindings.double_binding(event.button(), event.modifiers()))
+        if action == "focus" and not self.edit_mode and in_place:
             self.action_requested.emit("focus", 0)
-        elif event.button() == Qt.RightButton and in_place:
-            self.reset_view()  # double right-click resets the panel
+        elif action == "reset" and in_place:
+            self.reset_view()
             self.action_requested.emit("reset", 0)
         else:
             self.mousePressEvent(event)
@@ -539,9 +540,6 @@ class CustomQGraphicsView(QGraphicsView):
             self.zoom_out()
         elif action in ("rotate_left", "rotate_right"):
             self.rotate_by(-90 if action == "rotate_left" else 90)
-        elif action == "reset":
-            self.reset_view()
-            self.action_requested.emit("reset", 0)
         else:
             return False
         return True
