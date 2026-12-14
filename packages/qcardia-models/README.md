@@ -71,7 +71,7 @@ For more advanced training scripts, you can look at our [ssp-cmr-cine-segmentati
 
 ### Build a model from a run config
 
-`build_model` builds the network that `model.name` names. Each part of the model has its own block in the `model` section:
+`build_model` builds the network that `model.name` names (`unet2d` or `encoder_mlp2d`). Each part of the model has its own block in the `model` section:
 
 ```yaml
 model:
@@ -81,6 +81,17 @@ model:
     channels_list: [32, 64, 128, 256, 512, 512, 512]
     nr_output_classes: 4   # required
     nr_output_scales: -1
+```
+
+```yaml
+model:
+  name: encoder_mlp2d
+  encoder:
+    nr_image_channels: 1
+    channels_list: [32, 64, 128, 256, 512, 512, 512]
+  mlp:
+    channels_list: [512, 512, 512]
+    relu_slope: 0.0
 ```
 
 ```python

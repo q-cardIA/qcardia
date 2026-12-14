@@ -24,12 +24,7 @@ class InferenceConfig:
         model = get_model_config(self.config)
         data = self.config.get("data", {})
 
-        unet = _required(model, "unet")
-        self.nr_image_channels = unet.get("nr_image_channels", 1)
-        self.channels_list = _required(unet, "channels_list")
-        self.nr_classes = _required(unet, "nr_output_classes")
-        self.nr_output_scales = unet.get("nr_output_scales", -1)
-        self.st_attention = model.get("st_attention")
+        self.nr_classes = _required(_required(model, "unet"), "nr_output_classes")
 
         context = data.get("context") or {}
         spatial = context.get("spatial") or {}
@@ -39,16 +34,15 @@ class InferenceConfig:
         self.spatial_stride = spatial.get("stride", 1)
         self.temporal_stride = temporal.get("stride", 1)
 
-        lax_conditioning = model.get("lax_conditioning")
-        self.la_vector_dim = (lax_conditioning or {}).get("vector_dim")
-        self.la_vector_integration = "film" if lax_conditioning else None
+        # None for a model without LA conditioning
+        self.la_vector_dim = (model.get("lax_conditioning") or {}).get("vector_dim")
 
         self.target_size = _required(data, "target_size")
         self.target_pixdim = _required(data, "target_pixdim")
         self.image_grid_sample_mode = data.get("image_grid_sample_mode", "bilinear")
 
         self.decode_all_context = bool(
-            (self.st_attention or {}).get("decode_all_context", False)
+            (model.get("st_attention") or {}).get("decode_all_context", False)
         )
 
     def needs_context(self) -> bool:

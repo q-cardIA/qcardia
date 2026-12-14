@@ -25,7 +25,7 @@ import pydicom
 import torch
 import yaml
 from natsort import natsorted
-from qcardia_models.models import UNet2d
+from qcardia_models import build_model
 from scipy.ndimage import binary_fill_holes, distance_transform_edt
 from skimage.measure import find_contours
 from torch.nn import functional as F
@@ -181,12 +181,11 @@ class BaseSeries:
 
         la_vectors = None
         self._la_vectors = None
-        if config.la_vector_integration and not withhold_la_conditioning:
+        if config.la_vector_dim is not None and not withhold_la_conditioning:
             if lax_dicom_dir is None:
                 raise ValueError(
-                    f"Model at {wandb_run_path} was trained with "
-                    f"la_vector_integration='{config.la_vector_integration}' but no "
-                    f"lax_dicom_dir was given. Pass the long-axis DICOM directory, or "
+                    f"Model at {wandb_run_path} was trained with LA conditioning "
+                    f"(model.lax_conditioning), but no lax_dicom_dir was given. Pass the long-axis DICOM directory, or "
                     f"use a model without LA conditioning."
                 )
             la_vectors = compute_la_vectors(
@@ -851,13 +850,10 @@ class CineSeries(BaseSeries):
         self.inference_dict["grid_sample_modes"] = [
             config["data"]["image_grid_sample_mode"]
         ]
-        self.inference_dict["nr_output_classes"] = config["unet"]["nr_output_classes"]
-        the_model = UNet2d(
-            nr_input_channels=config["unet"]["nr_image_channels"],
-            channels_list=config["unet"]["channels_list"],
-            nr_output_classes=config["unet"]["nr_output_classes"],
-            nr_output_scales=config["unet"]["nr_output_scales"],
-        ).to("cpu")
+        self.inference_dict["nr_output_classes"] = config["model"]["unet"][
+            "nr_output_classes"
+        ]
+        the_model = build_model(config).to("cpu")
         model_weights = torch.load(wandb_run_path / "files" / "last_model.pt")
         the_model.load_state_dict(model_weights)
 
@@ -1157,13 +1153,10 @@ class LGESeries(BaseSeries):
         self.inference_dict["grid_sample_modes"] = [
             config["data"]["image_grid_sample_mode"]
         ]
-        self.inference_dict["nr_output_classes"] = config["unet"]["nr_output_classes"]
-        the_model = UNet2d(
-            nr_input_channels=config["unet"]["nr_image_channels"],
-            channels_list=config["unet"]["channels_list"],
-            nr_output_classes=config["unet"]["nr_output_classes"],
-            nr_output_scales=config["unet"]["nr_output_scales"],
-        ).to("cpu")
+        self.inference_dict["nr_output_classes"] = config["model"]["unet"][
+            "nr_output_classes"
+        ]
+        the_model = build_model(config).to("cpu")
         model_weights = torch.load(wandb_run_path / "files" / "last_model.pt")
         the_model.load_state_dict(model_weights)
 

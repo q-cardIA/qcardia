@@ -12,16 +12,6 @@ from .config_handler import InferenceConfig
 WEIGHTS_NAMES = ("last_model.pt", "best_model.pt")
 
 
-def determine_model_type(config: Dict) -> str:
-    """Return "unet" or "transformer" for a run config.
-
-    Decided by the presence of an st_attention block, the part of the model
-    that needs context frames.
-    """
-    parsed = config if isinstance(config, InferenceConfig) else InferenceConfig(config)
-    return "transformer" if parsed.st_attention is not None else "unet"
-
-
 def load_model_from_config(
     config: Dict, wandb_run_path: Path, device: str = "cpu"
 ) -> nn.Module:
@@ -37,7 +27,6 @@ def load_model_from_config(
         The model, in eval mode.
     """
     parsed = config if isinstance(config, InferenceConfig) else InferenceConfig(config)
-
     model = build_model(parsed.config)
 
     candidates = [wandb_run_path / name for name in WEIGHTS_NAMES]
