@@ -86,5 +86,11 @@ model:
 ```python
 from qcardia_models import build_model
 
-model = build_model(config)  # config: the run config as a dict
+config = {
+    "model": {
+        "name": "unet2d",
+        "unet": {"channels_list": [32, 64, 128, 256], "nr_output_classes": 4},
+    }
+}
+model = build_model(config)
 ```
