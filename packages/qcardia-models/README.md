@@ -67,3 +67,24 @@ You can take a look in the demo folder for the included demo notebooks for more 
 The `demo/train_demo.py` training script showcases a bare-bones example of training a model. The training demo uses our [qcardia-data](https://github.com/q-cardIA/qcardia-data) package to get training data, but other data(loaders) can also be used. To find the config files, the training demo script assumes a main/root package folder level current working directory (i.e. parent folder of demo folder), while the demo notebooks assume the demo folder (where the notebooks are located) as the current working directory. Make sure to update your file/folder hierarchy and current working directories when running scripts/notebooks that cannot find config files, or change config paths in the code directly to reflect the correct (global) path of the config.
 
 For more advanced training scripts, you can look at our [ssp-cmr-cine-segmentation](https://github.com/q-cardIA/ssp-cmr-cine-segmentation) repository, showcasing baseline training from scratch, as well as self-supervised pretraining.
+
+
+### Build a model from a run config
+
+`build_model` builds the network that `model.name` names. Each part of the model has its own block in the `model` section:
+
+```yaml
+model:
+  name: unet2d
+  unet:
+    nr_image_channels: 1
+    channels_list: [32, 64, 128, 256, 512, 512, 512]
+    nr_output_classes: 4   # required
+    nr_output_scales: -1
+```
+
+```python
+from qcardia_models import build_model
+
+model = build_model(config)  # config: the run config as a dict
+```
