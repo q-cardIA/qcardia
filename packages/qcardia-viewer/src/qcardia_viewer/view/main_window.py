@@ -217,6 +217,7 @@ class MainWindow(QMainWindow):
         time_layout.addWidget(self.time_slider)
         self.display_area_widget.time_step_requested.connect(self.step_time_frame)
         self.display_area_widget.time_axis_changed.connect(self.show_time_axis)
+        self.display_area_widget.keep_time_axis = self.is_playing
         self.display_area_widget.play_toggle_requested.connect(self.toggle_cine)
         self.display_area_widget.segmentation_requested.connect(
             lambda key: key in self.segmentable_series and self.seg_button_signal.emit(key))

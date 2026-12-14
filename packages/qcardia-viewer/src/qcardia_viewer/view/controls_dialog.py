@@ -16,6 +16,7 @@ _KIND_TITLES = {
     "drag": ("Mouse drag", "a mouse button (with Ctrl, Shift or Alt), or a key to hold while dragging with left"),
     "wheel": ("Mouse wheel", "the wheel (with Ctrl, Shift or Alt), or a key to hold while scrolling"),
     "key": ("Single actions", "a key, or a mouse click (also the side buttons)"),
+    "double": ("Double-click", "a mouse double-click, with Ctrl, Shift or Alt if you like"),
     "hold": ("Held down", "any key to hold, alone or with Ctrl, Shift or Alt, a modifier on its own, "
                            "or the middle or a side mouse button"),
 }
@@ -23,6 +24,7 @@ _REJECT = {
     "drag": "Drag actions need a mouse button or a key to hold.",
     "wheel": "Scroll actions need the wheel or a key to hold.",
     "key": "Single actions need a key or a mouse click.",
+    "double": "Double-click actions need a double-click of a mouse button.",
     "hold": "This action needs a key, or the middle or a side mouse button.",
 }
 
@@ -46,7 +48,7 @@ class _BindingButton(QPushButton):
 
     def _start(self):
         self._capturing, self._modifier = True, None
-        self.setText("Press a key, click or scroll…")
+        self.setText("Double-click…" if self.kind == "double" else "Press a key, click or scroll…")
         self.setFocus()
 
     def _finish(self, binding: str | None):
@@ -56,6 +58,8 @@ class _BindingButton(QPushButton):
     def mousePressEvent(self, event):
         if not self._capturing:
             super().mousePressEvent(event)
+        elif self.kind == "double":
+            pass  # the double-click event that follows this press sets it
         elif self.kind == "wheel":
             self._finish("")
         else:
@@ -63,6 +67,12 @@ class _BindingButton(QPushButton):
             if self.kind == "hold" and event.button() not in bindings.HOLD_BUTTONS:
                 drag = None
             self._finish((drag if self.kind == "drag" else bindings.click_of(drag)) or "")
+
+    def mouseDoubleClickEvent(self, event):
+        if self._capturing and self.kind == "double":
+            self._finish(bindings.double_binding(event.button(), event.modifiers()) or "")
+        else:
+            super().mouseDoubleClickEvent(event)
 
     def wheelEvent(self, event):
         if self._capturing:
@@ -77,7 +87,9 @@ class _BindingButton(QPushButton):
             self._modifier = bindings.MODIFIER_KEYS[event.key()] if self.kind == "hold" else None
         else:
             key = bindings.bare_key(event)
-            if self.kind in ("key", "hold"):
+            if self.kind == "double":
+                self._finish("")
+            elif self.kind in ("key", "hold"):
                 self._finish(bindings.key_binding(event))
             elif key.isalnum() or len(key) > 1:  # a key to hold: letters, digits or named keys like Space
                 self._finish(f"{key}+LeftDrag" if self.kind == "drag" else f"{key}+Wheel")
@@ -136,7 +148,7 @@ class ControlsDialog(QDialog):
                 row += 1
         layout.addLayout(grid)
 
-        self._note = QLabel("Double-click a panel to reset its view.")
+        self._note = QLabel("")
         self._note.setWordWrap(True)
         layout.addWidget(self._note)
 

@@ -2,7 +2,8 @@
 
 A binding is a string: "RightDrag", "Ctrl+LeftDrag" or "Space+LeftDrag" (hold Space, drag with left)
 for drags; "Shift+Wheel" or "Z+Wheel" for scrolls; a QKeySequence string such as "Up" or "Space",
-or a click such as "MiddleClick" or "BackClick", for single actions.
+or a click such as "MiddleClick" or "BackClick", for single actions, or a double-click such as
+"RightDoubleClick" or "Ctrl+LeftDoubleClick".
 """
 from __future__ import annotations
 
@@ -40,6 +41,8 @@ ACTIONS: dict[str, tuple[str, str]] = {
     "contours": ("Show / hide contours in a panel", "key"),
     "crosshair_toggle": ("Show / hide the crosshair", "key"),
     "sax_planes_toggle": ("Show / hide the short-axis slices on long-axis images", "key"),
+    "focus": ("Show a panel alone, and back to the grid", "double"),
+    "reset": ("Reset zoom, pan, rotation and window of a panel", "double"),
 }
 
 _KEYS = {
@@ -48,6 +51,7 @@ _KEYS = {
     "zoom_in": "+", "zoom_out": "-", "link": "L", "own_frame": "T", "contours": "C", "crosshair_toggle": "X",
     "sax_planes_toggle": "P",
     "rotate_left": "Ctrl+Left", "rotate_right": "Ctrl+Right",
+    "focus": "LeftDoubleClick", "reset": "RightDoubleClick",
 }
 # Cardiac: left stays free for crosshair and contours, right-drag windows (Medis, QMass, Segment).
 # PACS: left-drag windows, right-drag zooms (OHIF, Horos).
@@ -71,7 +75,14 @@ def _saved() -> dict[str, str]:
 
 def _load() -> dict[str, str]:
     saved = _saved()
-    return {a: saved.get(a, b) for a, b in PRESETS[DEFAULT_PRESET].items()}
+    return {a: _usable(a, saved.get(a, b), b) for a, b in PRESETS[DEFAULT_PRESET].items()}
+
+
+def _usable(action: str, binding: str, default: str) -> str:
+    """A saved binding that no longer fits its action (e.g. the old reset key) gives way to the default."""
+    if ACTIONS.get(action, ("", ""))[1] == "double" and binding and not binding.endswith("DoubleClick"):
+        return default
+    return binding
 
 
 _current = _load()
@@ -155,7 +166,7 @@ def label(binding: str) -> str:
         head, last = binding[:-2], "+"
     else:
         head, _, last = binding.rpartition("+")
-    for suffix, word in (("Drag", "-drag"), ("Click", "-click")):
+    for suffix, word in (("Drag", "-drag"), ("DoubleClick", "-double-click"), ("Click", "-click")):
         if last.endswith(suffix) and last != suffix:
             last = last.removesuffix(suffix).lower() + word
     last = "wheel" if last == "Wheel" else last
@@ -179,6 +190,12 @@ def drag_binding(button, modifiers, hold: str | None = None) -> str | None:
     if button not in _BUTTONS:
         return None
     return f"{_mods(modifiers)}{hold + '+' if hold else ''}{_BUTTONS[button]}Drag"
+
+
+def double_binding(button, modifiers) -> str | None:
+    if button not in _BUTTONS:
+        return None
+    return f"{_mods(modifiers)}{_BUTTONS[button]}DoubleClick"
 
 
 def wheel_binding(modifiers, hold: str | None = None) -> str:

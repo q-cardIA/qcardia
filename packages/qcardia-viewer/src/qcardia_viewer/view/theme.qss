@@ -420,28 +420,28 @@ QWidget[role="viewerCard"] {
 
 QGraphicsView[role="imageViewport"] {
 	background-color: @viewport;
-	border: 1px solid transparent;
+	border: none;
 	border-radius: 0px;
 }
 /* An empty panel is a free place, not a black image. */
 QGraphicsView[role="imageViewport"]:disabled { background-color: @bg1; }
 /* Keys act on the clicked panel, so show which one that is. */
-QGraphicsView[role="imageViewport"]:focus { border: 1px solid @accent; }
 
 QLabel[role="viewerTitle"] {
-	color: @text_muted;
+	color: @overlay;
 	font-size: @fs_body;
-	font-weight: 600;
 }
 QLabel[role="viewerMeta"] {
-	color: @text_faint;
+	color: @overlay_dim;
 	font-size: @fs_small;
 }
-
 QLabel[role="viewerIndex"] {
-	color: @text_faint;
-	font-size: @fs_tiny;
+	color: @overlay;
+	font-size: @fs_body;
 }
+/* An empty panel keeps the quiet grey labels. */
+QLabel[role="viewerTitle"][empty="true"], QLabel[role="viewerIndex"][empty="true"] { color: @text_muted; }
+QLabel[role="viewerMeta"][empty="true"] { color: @text_faint; }
 
 QLabel[role="divider"] {
 	background-color: @bg0;

@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QSizePolicy,
     QSlider,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -37,6 +36,7 @@ class _Panel:
     slider: QSlider
     title_label: QLabel
     slice_label: QLabel
+    number_label: QLabel
     loading_overlay: LoadingOverlay
 
 
@@ -122,6 +122,8 @@ class CentralDisplayAreaWidget(QWidget):
         self._time_index: dict[str, int] = {}
         self._time_axis = CINE_TIME_AXIS
         self._selected: int | None = None  # the panel last used, see _show_selected
+        self.keep_time_axis = lambda: False  # true while playing: selecting a panel leaves the slider's axis
+        self._focused: int | None = None  # the panel that fills the area, see toggle_focus
 
         # Live panel widgets (rebuilt by set_grid_size)
         self._panels: list[_Panel] = []
@@ -201,12 +203,33 @@ class CentralDisplayAreaWidget(QWidget):
         """The window in two equal halves, each its own grid (see utils.layouts.split_layout)."""
         self._set_layout(*split_layout(split), split=split)
 
+    def toggle_focus(self, panel_idx: int):
+        """The panel fills the whole area, hiding the others (their series and indices stay); again, back to the grid."""
+        if self._focused is None and self._panel_series_key[panel_idx] is None:
+            return
+        self._focused = None if self._focused is not None else panel_idx
+        for i, (p, (r, c, h, w)) in enumerate(zip(self._panels, self._cells)):
+            p.container.setVisible(self._focused in (None, i))
+            self._layout.removeWidget(p.container)
+            if self._focused == i:
+                self._layout.addWidget(p.container, 0, 0, 2 * self._grid_rows - 1, 2 * self._grid_cols - 1)
+            else:
+                self._layout.addWidget(p.container, 2 * r, 2 * c, 2 * h - 1, 2 * w - 1)
+        for divider in self._dividers:
+            divider.setVisible(self._focused is None)
+        if self._focused is None:  # the hidden panels skipped their updates
+            for i in range(self.n_panels):
+                self._update_panel(i)
+            self._show_crosshairs()
+
     @property
     def split(self) -> tuple[int, int, int, int] | None:
         return self._split
 
     def _set_layout(self, rows: int, cols: int, cells, shift: tuple[int, int] = (0, 0), split=None):
         """Panels keep their series by grid cell, or by panel number when a split layout is set or left."""
+        if self._focused is not None:
+            self.toggle_focus(self._focused)  # a new layout starts from the grid
         by_number = split is not None or self._split is not None
         if cells == self._cells and split == self._split and not any(shift):
             return
@@ -259,6 +282,10 @@ class CentralDisplayAreaWidget(QWidget):
                 if r + 1 < rows and c + 1 < cols and len(around) > 1:
                     self._add_divider(True, 2 * r + 1, 2 * c + 1)
 
+        for p, (r, c, h, w) in zip(self._panels, cells):
+            p.viewer.set_round_corners(r == 0 and c == 0, r == 0 and c + w == cols,
+                                       r + h == rows and c == 0, r + h == rows and c + w == cols)
+
         # Clear stretch factors left over from the previous grid size, otherwise a
         # shrink (e.g. viability 2x4 -> functional 2x2) leaves unused rows/cols
         # from the larger grid still reserving space.
@@ -276,11 +303,13 @@ class CentralDisplayAreaWidget(QWidget):
         for i in range(len(cells)):
             if self._panel_series_key[i] is not None:
                 # Rebuilt panels start with the empty title.
-                self._panels[i].title_label.setText(self._panel_series_key[i])
+                self._set_title(self._panels[i], self._panel_series_key[i])
                 self._panels[i].viewer.new_series(self._view_of(i), self._rotation_of(i))
                 self._update_panel(i)
         self._show_cine_time_if_unseen()
         self._selected = moves.get(self._selected)
+        for i, panel in enumerate(self._panels):  # the rebuilt viewers start unselected
+            panel.viewer.set_selected(i == self._selected)
         self._show_selected()
         self._show_crosshairs()  # the panels above used the selected panel of the old layout
         self.panels_moved.emit(moves)
@@ -292,6 +321,16 @@ class CentralDisplayAreaWidget(QWidget):
             if (view := self._view_of(i)) is not None:
                 self._panels[i].viewer.set_view(view)
 
+    @staticmethod
+    def _set_title(panel, text: str):
+        """Set the panel's name; an empty panel keeps the quiet grey labels."""
+        empty = "true" if text == _EMPTY_TITLE else "false"
+        for label in (panel.title_label, panel.slice_label, panel.number_label):
+            label.setProperty("empty", empty)
+            label.style().unpolish(label)
+            label.style().polish(label)
+        panel.title_label.setText(text)
+
     def _add_divider(self, horizontal: bool, row: int, col: int):
         div = _make_divider(horizontal)
         self._dividers.append(div)
@@ -302,25 +341,31 @@ class CentralDisplayAreaWidget(QWidget):
         container.series_dropped.connect(self._on_panel_series_dropped)
         container.setProperty("role", "viewerCard")
         container.setObjectName(f"panel_{idx}")
-        vbox = QVBoxLayout(container)
-        vbox.setContentsMargins(2, 2, 2, 2)
-        vbox.setSpacing(2)
+        grid = QGridLayout(container)  # the image fills the panel, the labels float over its top edge
+        grid.setContentsMargins(0, 0, 0, 0)
 
         hdr = QHBoxLayout()
-        hdr.setContentsMargins(6, 4, 6, 4)
-        hdr.setSpacing(8)
+        hdr.setContentsMargins(10, 3, 6, 3)
+        hdr.setSpacing(6)
         title = QLabel(_EMPTY_TITLE)
+        title.setProperty("empty", "true")
         title.setProperty("role", "viewerTitle")
         title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)  # clip, never widen the grid
         slice_lbl = QLabel("")
         slice_lbl.setProperty("role", "viewerMeta")
+        slice_lbl.setProperty("empty", "true")
         number = QLabel(str(idx + 1))  # the panel's number for the user, from 1
         number.setProperty("role", "viewerIndex")
+        number.setProperty("empty", "true")
+        for label in (number, title, slice_lbl):
+            label.setAlignment(Qt.AlignVCenter)
         hdr.addWidget(number)
         hdr.addWidget(title, 1)
         hdr.addWidget(slice_lbl)
+        for label in (number, title, slice_lbl):
+            label.setAttribute(Qt.WA_TransparentForMouseEvents)  # clicks reach the image below
 
-        slider = QSlider(Qt.Horizontal)
+        slider = QSlider(Qt.Horizontal, container)  # holds the slice index, never shown
         slider.setMinimum(0)
         slider.setMaximum(0)
         slider.setEnabled(False)
@@ -342,9 +387,8 @@ class CentralDisplayAreaWidget(QWidget):
         viewer.rotation_changed.connect(lambda angle, i=idx: self._on_rotation_changed(i, angle))
         viewer.focused.connect(lambda i=idx: self._select_time_axis(i))
 
-        vbox.addLayout(hdr)
-        vbox.addWidget(slider)
-        vbox.addWidget(viewer)
+        grid.addWidget(viewer, 0, 0)
+        grid.addLayout(hdr, 0, 0, Qt.AlignTop)
 
         overlay = LoadingOverlay(container)
 
@@ -354,6 +398,7 @@ class CentralDisplayAreaWidget(QWidget):
             slider=slider,
             title_label=title,
             slice_label=slice_lbl,
+            number_label=number,
             loading_overlay=overlay,
         )
 
@@ -434,13 +479,12 @@ class CentralDisplayAreaWidget(QWidget):
         sl.setMaximum(max(0, n - 1))
         sl.blockSignals(False)
         sl.setEnabled(n > 1)
-        sl.setVisible(n > 1)
         self._set_slice(panel_idx, n // 2 if slice_idx is None else min(slice_idx, max(0, n - 1)))
         self._panel_depth[panel_idx] = self._panel_slice_idx[panel_idx]
         # After the slice: the linked view is found on the panel's slice of the new series.
         self._panels[panel_idx].viewer.new_series(self._view_of(panel_idx), self._rotation_of(panel_idx))
 
-        self._panels[panel_idx].title_label.setText(series_key)
+        self._set_title(self._panels[panel_idx], series_key)
         self._update_panel(panel_idx)
         self._show_cine_time_if_unseen()
         self._show_selected()
@@ -516,7 +560,7 @@ class CentralDisplayAreaWidget(QWidget):
         """Empty, with the series that it shows once that series has loaded."""
         self.set_panel_empty(panel_idx)
         if 0 <= panel_idx < self.n_panels:
-            self._panels[panel_idx].title_label.setText(f"{series_key} · loading…")
+            self._set_title(self._panels[panel_idx], f"{series_key} · loading…")
 
     def is_panel_empty(self, panel_idx: int) -> bool:
         return 0 <= panel_idx < self.n_panels and self._panel_series_key[panel_idx] is None
@@ -527,7 +571,7 @@ class CentralDisplayAreaWidget(QWidget):
         self._panel_series_key[panel_idx] = None
         self._release_frame(panel_idx)
         p = self._panels[panel_idx]
-        p.title_label.setText(_EMPTY_TITLE)
+        self._set_title(p, _EMPTY_TITLE)
         p.slice_label.setText("")
         p.slider.setEnabled(False)
         p.slider.setVisible(False)
@@ -764,7 +808,10 @@ class CentralDisplayAreaWidget(QWidget):
     def _select_time_axis(self, panel_idx: int):
         """The time slider follows the panel last used: its own frame, a perfusion run's, else the cines'."""
         self._selected = panel_idx
-        self._set_time_axis(self._panel_time_axis(panel_idx) or CINE_TIME_AXIS)
+        for i, panel in enumerate(self._panels):
+            panel.viewer.set_selected(i == panel_idx)
+        if not self.keep_time_axis():  # playback stops only when the user stops it
+            self._set_time_axis(self._panel_time_axis(panel_idx) or CINE_TIME_AXIS)
         self._show_selected()
         self._show_crosshairs()
 
@@ -861,9 +908,13 @@ class CentralDisplayAreaWidget(QWidget):
 
     # ── Panel rendering ───────────────────────────────────────────────────
 
+    def _is_hidden(self, panel_idx: int) -> bool:
+        """Another panel fills the area (focus mode)."""
+        return self._focused not in (None, panel_idx)
+
     def _update_panel(self, panel_idx: int, contours: bool = True):
         key = self._panel_series_key[panel_idx]
-        if key is None:
+        if key is None or self._is_hidden(panel_idx):
             return
         p = self._panels[panel_idx]
         axis = self._panel_axis[panel_idx]
@@ -883,7 +934,7 @@ class CentralDisplayAreaWidget(QWidget):
         p.viewer.update_slice_view(self._display(key, slice_2d, panel_idx))
 
         n = self._n_slices(key, axis)
-        p.slice_label.setText(f"Slice: {z + 1}/{n}" if n > 1 else "")
+        p.slice_label.setText(f"{z + 1}/{n}" if n > 1 else "")
 
     def _show_crosshairs(self):
         """The crosshair of every panel. The selected panel has the plain horizontal and vertical lines. A panel
@@ -896,7 +947,7 @@ class CentralDisplayAreaWidget(QWidget):
             point = src_geom.pixel_to_world((src_geom.n_rows - 1) / 2, (src_geom.n_cols - 1) / 2,
                                             self._panel_slice_idx[source])
         for i, panel in enumerate(self._panels):
-            if self._panel_series_key[i] is None:
+            if self._panel_series_key[i] is None or self._is_hidden(i):
                 continue
             geom = self._transverse_geometry(i)
             if geom is None or point is None:
@@ -1138,6 +1189,8 @@ class CentralDisplayAreaWidget(QWidget):
             self.time_step_requested.emit(amount)
         elif action == "play":
             self.play_toggle_requested.emit()
+        elif action == "focus":
+            self.toggle_focus(panel_idx)
         elif key is None:
             return
         elif action == "slice":
@@ -1220,9 +1273,11 @@ class CentralDisplayAreaWidget(QWidget):
 def _make_divider(horizontal: bool) -> QLabel:
     div = QLabel()
     if horizontal:
-        div.setFixedHeight(3)
+        div.setFixedHeight(2)
+        div.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)  # never widen the gap column
     else:
-        div.setFixedWidth(3)
+        div.setFixedWidth(2)
+        div.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Ignored)
     div.setProperty("role", "divider")
     return div
 
