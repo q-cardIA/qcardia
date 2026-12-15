@@ -47,9 +47,18 @@ jobs:
 
       - name: Run the tests that are not slow and do not need a GPU
         id: pytest
-        run: >
-          uv run pytest -m "not slow and not gpu"
-          --cov --cov-report=term-missing --cov-report=xml --cov-report=html
+        # Two processes: the viewer's Qt tests, then the rest. No test needs both Qt and torch,
+        # and on Linux the CUDA build of torch and PySide6 in one process make Qt abort, with
+        # no Python traceback. Both runs go ahead even when the first fails, and the second
+        # adds its coverage to the first.
+        run: |
+          status=0
+          uv run pytest -m "not slow and not gpu" --cov --cov-report= \
+            packages/qcardia-viewer/tests/ui || status=$?
+          uv run pytest -m "not slow and not gpu" --cov --cov-append \
+            --cov-report=term-missing --cov-report=xml --cov-report=html \
+            --ignore=packages/qcardia-viewer/tests/ui || status=$?
+          exit $status
 
       # Runs only when the repository has a CODECOV_TOKEN secret (never for PRs from forks).
       - name: Upload coverage to Codecov
