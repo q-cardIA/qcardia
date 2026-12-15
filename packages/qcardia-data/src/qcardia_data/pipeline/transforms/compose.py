@@ -16,8 +16,12 @@ from qcardia_data.pipeline.transforms import (
     NormalizeIntensityd,
     PredictionResample3Dd,
     RandChangeSeedd,
+    RandMaskChannelsd,
+    RandRemoveChannelsd,
     RandResample2Dd,
+    RandShuffleChannelsd,
     RandSolarized,
+    SelectChannelsd,
     StandardizeIntensityd,
 )
 from qcardia_data.pipeline.utils import process_key_pairs
@@ -40,6 +44,9 @@ def build_transform(
     Raises:
         NotImplementedError: not all dimensionality options are implemented, for now
             only 2D is possible for default training behaviour.
+            Also raised if a preprocessing step in the config is not implemented.
+        ValueError: If the rand_remove_channels preprocessing step uses
+            min_nr_channels "nr_channels" without a select_channels preprocessing step.
 
     Returns:
         monai.transforms.compose.Compose: composed transform to apply all specified
@@ -50,8 +57,18 @@ def build_transform(
         separate_key_pairs=True,
     )
     all_keys = image_keys + label_keys
+
+    # Determine whether to load the cached files with memory mapping (mmap), which only
+    # reads the selected channels from disk to reduce data loading times.
+    preprocessing = config["data"].get("preprocessing")
+    mmap_load = (
+        str(preprocessing).lower() != "none"
+        and "select_channels" in preprocessing
+        and preprocessing["select_channels"]["mmap_load"]
+    )
+
     transform_list = [
-        LoadCachedDatad(keys=cached_path_key, ignored_keys=None),
+        LoadCachedDatad(keys=cached_path_key, ignored_keys=None, mmap_load=mmap_load),
     ]
 
     # add additional random operation (that cannot do anything) in the data pipeline to
@@ -62,7 +79,8 @@ def build_transform(
             RandChangeSeedd(keys=image_keys, allow_missing_keys=True, prob=1.0),
         )
 
-    if config["data"]["intensity"]["reference_level"] == "image":
+    reference_level = config["data"]["intensity"]["reference_level"]
+    if reference_level == "image":
         transform_list.append(BuildImageMetaDatad(keys=image_keys, intensity=True))
 
     if config["data"]["nr_sample_copies"] > 0:
@@ -72,6 +90,58 @@ def build_transform(
                 nr_sample_copies=config["data"]["nr_sample_copies"],
             ),
         )
+
+    # Apply the preprocessing steps to the images, in the config order. With mmap_load,
+    # the remove and shuffle steps only save channel indices in the meta dict, which the
+    # select_channels step applies, so select_channels must be the last step.
+    if str(preprocessing).lower() != "none":
+        for preprocessing_name, preprocessing_settings in preprocessing.items():
+            if preprocessing_settings["is_augmentation"] and not augmentation:
+                continue  # skip augmentation preprocessing step if augmentation is disabled
+            if preprocessing_name.lower() == "rand_remove_channels":
+                min_nr_channels = preprocessing_settings["min_nr_channels"]
+                # Special case to set min_nr_channels equal to nr_channels from the
+                # select_channels preprocessing.
+                if (
+                    isinstance(min_nr_channels, str)
+                    and min_nr_channels.lower() == "nr_channels"
+                ):
+                    if "select_channels" not in preprocessing:
+                        msg = "`select_channels` preprocessing not found, which is required to use rand_remove_channels min_nr_channels=`nr_channels` setting"
+                        raise ValueError(msg)
+                    min_nr_channels = preprocessing["select_channels"]["nr_channels"]
+
+                transform_list.append(
+                    RandRemoveChannelsd(
+                        keys=image_keys,
+                        allow_missing_keys=True,
+                        prob=preprocessing_settings["prob"],
+                        channel_prob=preprocessing_settings["channel_prob"],
+                        min_nr_channels=min_nr_channels,
+                        meta_only=mmap_load,  # optimize mmap loading with meta only
+                    )
+                )
+            elif preprocessing_name.lower() == "rand_shuffle_channels":
+                transform_list.append(
+                    RandShuffleChannelsd(
+                        keys=image_keys,
+                        allow_missing_keys=True,
+                        prob=preprocessing_settings["prob"],
+                        meta_only=mmap_load,  # optimize mmap loading with meta only
+                    )
+                )
+            elif preprocessing_name.lower() == "select_channels":
+                transform_list.append(
+                    SelectChannelsd(
+                        keys=image_keys,
+                        allow_missing_keys=True,
+                        nr_channels=preprocessing_settings["nr_channels"],
+                        padding_mode=preprocessing_settings["padding_mode"],
+                    )
+                )
+            else:
+                msg = f"`{preprocessing_name}` not implemented as data preprocessing"
+                raise NotImplementedError(msg)
 
     dimensionality = config["data"]["dimensionality"]
     grid_sample_modes = (
@@ -143,29 +213,54 @@ def build_transform(
                 ),
             )
 
+    use_saved_meta_values = reference_level not in ["current", "channel"]
+    per_channel = reference_level == "channel"
     if config["data"]["intensity"]["normalization_mode"] == "standardize":
-        use_saved_mean_std = config["data"]["intensity"]["reference_level"] != "current"
         transform_list.append(
             StandardizeIntensityd(
                 keys=image_keys,
-                use_saved_mean_std=use_saved_mean_std,
+                use_saved_mean_std=use_saved_meta_values,
+                per_channel=per_channel,
             ),
         )
     elif config["data"]["intensity"]["normalization_mode"] == "normalize":
         normalize_dict = config["data"]["intensity"]["normalize"]
-        use_saved_min_max = config["data"]["intensity"]["reference_level"] != "current"
+        source_min = normalize_dict["source_min"]
+        source_max = normalize_dict["source_max"]
         transform_list.append(
             NormalizeIntensityd(
                 keys=image_keys,
                 target_min=normalize_dict["target_min"],
                 target_max=normalize_dict["target_max"],
-                source_min=normalize_dict["source_min"],
-                source_max=normalize_dict["source_max"],
-                use_saved_min_max=use_saved_min_max,
+                source_min=None if str(source_min).lower() == "none" else source_min,
+                source_max=None if str(source_max).lower() == "none" else source_max,
+                use_saved_min_max=use_saved_meta_values,
+                per_channel=per_channel,
             ),
         )
 
     if augmentation:
+        if "mask_channels" in config["data"]["augmentation"]:
+            mask_dict = config["data"]["augmentation"]["mask_channels"]
+            transform_list.append(
+                RandMaskChannelsd(
+                    keys=image_keys,
+                    allow_missing_keys=True,
+                    prob=mask_dict["prob"],
+                    channel_prob=mask_dict["channel_prob"],
+                    max_nr_masked=mask_dict["max_nr_masked"],
+                    masking_intensity_value=mask_dict["masking_intensity_value"],
+                )
+            )
+        if "shuffle_channels" in config["data"]["augmentation"]:
+            transform_list.append(
+                RandShuffleChannelsd(
+                    keys=image_keys,
+                    allow_missing_keys=True,
+                    prob=config["data"]["augmentation"]["shuffle_channels"]["prob"],
+                )
+            )
+
         transform_list.extend(
             [
                 RandGaussianNoised(
@@ -203,23 +298,26 @@ def build_transform(
             ],
         )
         if "solarization" in augmentation_dict:
-            use_saved_max = config["data"]["intensity"]["reference_level"] != "current"
             transform_list.append(
                 RandSolarized(
                     keys=image_keys,
                     allow_missing_keys=True,
                     prob=augmentation_dict["solarization"]["prob"],
                     threshold=augmentation_dict["solarization"]["threshold"],
-                    use_saved_max=use_saved_max,
+                    use_saved_max=use_saved_meta_values,
                 ),
             )
 
     if config["data"]["intensity"]["clamp"]["active"]:
+        min_intensity = config["data"]["intensity"]["clamp"]["min_intensity"]
+        max_intensity = config["data"]["intensity"]["clamp"]["max_intensity"]
+        min_intensity = None if str(min_intensity).lower() == "none" else min_intensity
+        max_intensity = None if str(max_intensity).lower() == "none" else max_intensity
         transform_list.append(
             ClampIntensityd(
                 keys=image_keys,
-                min_intensity=config["data"]["intensity"]["clamp"]["min_intensity"],
-                max_intensity=config["data"]["intensity"]["clamp"]["max_intensity"],
+                min_intensity=min_intensity,
+                max_intensity=max_intensity,
             ),
         )
 

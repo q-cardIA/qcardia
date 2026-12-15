@@ -11,8 +11,12 @@ __all__ = [
     "PredictionResample3Dd",
     "ProcessIntensityd",
     "RandChangeSeedd",
+    "RandMaskChannelsd",
+    "RandRemoveChannelsd",
     "RandResample2Dd",
+    "RandShuffleChannelsd",
     "RandSolarized",
+    "SelectChannelsd",
     "StandardizeIntensityd",
 ]
 
@@ -20,6 +24,7 @@ from qcardia_data.pipeline.transforms.dimensions import DimensionsTo2Dd, Dimensi
 from qcardia_data.pipeline.transforms.intensity import (
     ClampIntensityd,
     NormalizeIntensityd,
+    RandMaskChannelsd,
     RandSolarized,
     StandardizeIntensityd,
 )
@@ -35,4 +40,7 @@ from qcardia_data.pipeline.transforms.utils import (
     LoadCachedDatad,
     ProcessIntensityd,
     RandChangeSeedd,
+    RandRemoveChannelsd,
+    RandShuffleChannelsd,
+    SelectChannelsd,
 )
