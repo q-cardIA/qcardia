@@ -1,6 +1,5 @@
 """Hovering a panel gives it the keyboard focus, unless a text field has it. Runs without a display."""
 import os
-import sys
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -30,26 +29,16 @@ def window():
     return host
 
 
-# The two tests below need a window the platform can activate. Xvfb runs no window manager,
-# and both the offscreen and the xcb plugin abort in Qt rather than fail, so they are left
-# out on Linux until the crash is reproduced there. They still run on macOS and Windows.
-needs_window_activation = pytest.mark.skipif(
-    sys.platform == "linux", reason="window activation aborts on Linux, see the comment above"
-)
-
-
 def _hover(panel):
     point = QPointF(5, 5)
     QApplication.sendEvent(panel, QEnterEvent(point, point, point))
 
 
-@needs_window_activation
 def test_hover_focuses_the_panel(window):
     _hover(window.panel)
     assert window.panel.hasFocus()
 
 
-@needs_window_activation
 def test_hover_keeps_a_text_field_focused(window):
     window.text.setFocus()
     _hover(window.panel)

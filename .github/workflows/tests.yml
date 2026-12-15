@@ -19,9 +19,7 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     env:
-      # xcb under xvfb, not offscreen: tests/ui/test_hover_focus.py needs a window manager that
-      # can activate a window, which the offscreen plugin has none of.
-      QT_QPA_PLATFORM: xcb
+      QT_QPA_PLATFORM: offscreen  # the Qt tests run without a display
       # Only whether the secret exists: the token itself goes to the upload step alone, so the
       # install and test steps, which run the PR's code, cannot read it.
       HAS_CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN != '' }}
@@ -37,10 +35,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 xvfb \
-            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
-            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
-            libxcb-xinerama0 libxcb-xkb1
+            libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
 
       - uses: astral-sh/setup-uv@v10.4.2  # setup-uv publishes no major-version tags
         with:
@@ -53,7 +48,7 @@ jobs:
       - name: Run the tests that are not slow and do not need a GPU
         id: pytest
         run: >
-          xvfb-run -a uv run pytest -m "not slow and not gpu"
+          uv run pytest -m "not slow and not gpu"
           --cov --cov-report=term-missing --cov-report=xml --cov-report=html
 
       # Runs only when the repository has a CODECOV_TOKEN secret (never for PRs from forks).
