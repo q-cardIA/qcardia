@@ -6,11 +6,12 @@ on:
   push:
     branches: [main]
 
-# A new push to a PR cancels the run still going for the previous push. Runs on main are
-# never cancelled, so every merged commit gets a test result and a coverage upload.
+# A new push to a PR cancels the run still going for the previous push. On main, each commit
+# has its own group: GitHub keeps one pending run per group and replaces it when a newer run
+# queues, so with one group for main, PRs merged close together would leave commits untested.
 concurrency:
-  group: tests-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: tests-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
