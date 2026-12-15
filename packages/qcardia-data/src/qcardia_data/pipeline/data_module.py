@@ -95,6 +95,7 @@ class DataModule:
             for label_name, label_class_map in self.label_class_maps.items():
                 print(f"  {label_name}: {label_class_map}")
 
+        # Set up weighted sampling.
         columns_of_interest = self.config["dataset"]["train_weighted_sampling_columns"]
         if (
             isinstance(columns_of_interest, str)
@@ -102,10 +103,31 @@ class DataModule:
         ):
             self.train_sampler_weights = None
         else:
+            # Option to balance weighted training sampling by iterative approach aimed
+            # at minimizing marginal class imbalance instead of balancing each possible
+            # combination of class values.
+            marginal_class_balancing_settings = self.config["dataset"].get(
+                "marginal_class_balancing_settings"
+            )
+            if str(marginal_class_balancing_settings).lower() == "none":
+                marginal_class_balancing_settings = None
+
+            # Option to prevent samples with a negative value in any of the columns of
+            # interest from being sampled, and thus assume that all weighted sampling
+            # columns of interest only contain integers.
+            prevent_negative_value_sampling = self.config["dataset"].get(
+                "prevent_negative_value_sampling", False
+            )
+
+            # Calculate sampling weights.
             self.train_sampler_weights = build_sampler_weights(
                 self.data_cacher.cached_dataset_csv_path,
                 self.paths["train"],
                 columns_of_interest,
+                label_class_maps=self.label_class_maps,
+                prevent_negative_value_sampling=prevent_negative_value_sampling,
+                marginal_class_balancing_settings=marginal_class_balancing_settings,
+                print_marginal_class_balancing_scores=verbosity > 1,
             )
 
     def train_dataloader(self):
