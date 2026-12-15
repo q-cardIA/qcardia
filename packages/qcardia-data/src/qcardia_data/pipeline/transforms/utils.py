@@ -13,7 +13,83 @@ from monai.transforms import (
 )
 from smallestenclosingcircle import make_circle
 
+from qcardia_data.pipeline.label_class_map import LabelClassMap
 from qcardia_data.utils import evenly_spaced_idxs
+
+
+class MapLabelClassd(MapTransform):
+    """Mapping of the integer class labels in the meta_dict with a label class map.
+
+    The label class map of each label specifies what classes are of interest, and
+    optionally how to group them, while all other classes are grouped into an "other"
+    class. See LabelClassMap for how the classes are mapped, and build_label_class_maps
+    to build the label class maps from the label_class_mapping config option.
+
+    For example, for labels "label_0" and "label_1"::
+
+      label_class_maps = {
+          "label_0": LabelClassMap([0, 1, 3]),
+          "label_1": LabelClassMap([1, [3, 4]]),
+      }
+
+    For "label_0", classes 0, 1 and 3 are of interest, while class 2 (and when relevant
+    class 4 and up) is grouped into an "other" class. This results in the following
+    mappings::
+
+      0 -> 0
+      1 -> 1
+      3 -> 2
+      other (2, 4+) -> 3
+
+    For "label_1", classes 1, 3 and 4 are of interest, while classes 0 and 2 (and when
+    relevant class 5 and up) are grouped into an "other" class. Additionally, classes 3
+    and 4 are grouped into a single class. This results in the following mappings::
+
+      1 -> 0
+      3 -> 1
+      4 -> 1
+      other (0, 2, 5+) -> 2
+
+    Attributes:
+        save_unmapped: A flag indicating whether to save a copy of each class before
+            mapping in the meta_dict.
+        label_class_maps: A dict with the label class map of each label, with the
+            label names as keys.
+    """
+
+    def __init__(
+        self,
+        label_class_maps: Mapping[str, LabelClassMap],
+        *,
+        allow_missing_keys: bool = False,
+        save_unmapped: bool = True,
+    ) -> None:
+        """Initialize the transform.
+
+        Args:
+            label_class_maps: The label class map of each label whose classes need
+                mapping, with the label names as keys.
+            allow_missing_keys: A flag indicating whether to ignore labels that are
+                not in the meta_dict of the data dictionary. Defaults to False.
+            save_unmapped: A flag indicating whether to save a copy of each class
+                before mapping in the meta_dict under unmapped_{label_name}, which can
+                e.g. be used for consistent class naming/processing later. Defaults to
+                True.
+        """
+        super().__init__(label_class_maps.keys(), allow_missing_keys)
+        self.save_unmapped = save_unmapped
+        self.label_class_maps = dict(label_class_maps)
+
+    def __call__(self, data: dict) -> dict:
+        """Return a copy of the data with the class labels in the meta_dict mapped."""
+        d = deepcopy(data)
+        for key in self.key_iterator(d["meta_dict"]):
+            if self.save_unmapped:  # keep original unmapped values
+                d["meta_dict"][f"unmapped_{key}"] = d["meta_dict"][key]
+            label_class = round(d["meta_dict"][key])
+            if label_class >= 0:  # negative (unlabeled, usually -1) stays unchanged
+                d["meta_dict"][key] = self.label_class_maps[key].map(label_class)
+        return d
 
 
 class Ensure4Dd(MapTransform):
