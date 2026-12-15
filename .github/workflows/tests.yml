@@ -22,7 +22,6 @@ jobs:
       # xcb under xvfb, not offscreen: tests/ui/test_hover_focus.py needs a window manager that
       # can activate a window, which the offscreen plugin has none of.
       QT_QPA_PLATFORM: xcb
-      QT_DEBUG_PLUGINS: "1"  # temporary: names the missing library if the plugin fails to load
       # Only whether the secret exists: the token itself goes to the upload step alone, so the
       # install and test steps, which run the PR's code, cannot read it.
       HAS_CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN != '' }}
