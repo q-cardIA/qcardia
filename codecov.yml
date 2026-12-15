@@ -4,7 +4,7 @@ coverage:
   status:
     project:
       default:
-        target: auto   # compare with the commit on main that the PR is based on
+        target: auto   # compare with the commit on the base branch that the PR is based on
         threshold: 1%  # fail the codecov/project check when total coverage drops more than 1 point
     patch:
       default:

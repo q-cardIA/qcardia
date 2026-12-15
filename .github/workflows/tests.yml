@@ -6,10 +6,11 @@ on:
   push:
     branches: [main]
 
-# A new push to a PR cancels the run still going for the previous push.
+# A new push to a PR cancels the run still going for the previous push. Runs on main are
+# never cancelled, so every merged commit gets a test result and a coverage upload.
 concurrency:
   group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -87,15 +88,19 @@ jobs:
             echo "**Total: $(uv run coverage report --format=total)%**. Tests marked \`slow\` or \`gpu\` are not run here."
             echo
             if [ "$IS_PR" = true ]; then
-              # HEAD is the merge of the PR into main; HEAD^1 is main.
+              # HEAD is the merge of the PR into its base branch; HEAD^1 is the base branch.
               changed=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD -- ':(glob)packages/*/src/**/*.py' | paste -sd, -)
               echo "### Source files changed in this PR"
               echo
               if [ -z "$changed" ]; then
                 echo "This PR changes no source files."
               else
-                uv run coverage report --format=markdown --include="$changed" \
-                  || echo "No coverage data for the changed files."
+                # On no data, coverage prints its own message to stdout; print only ours.
+                if table=$(uv run coverage report --format=markdown --include="$changed"); then
+                  echo "$table"
+                else
+                  echo "No coverage data for the changed files."
+                fi
               fi
               echo
             fi
