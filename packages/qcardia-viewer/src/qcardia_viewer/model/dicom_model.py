@@ -712,15 +712,20 @@ class DICOMModel:
             logging.warning(f"Cached primary for {key} points at a missing dir, recomputing")
 
         prefix, _, plane_name = key.partition("_")
+        empty = []
         try:
-            loaded = [(d, load_series_datasets(d)) for d in dirs]
             # A directory can hold no instance the classifier may see (see
             # SKIPPED_IMAGE_TYPE_VALUES), while a label cache written before that
             # filter still gives it a key. It cannot be summarized, so it is no
-            # candidate, and the others are still offered.
-            candidates = [
-                summarize_sequence_dir(d, datasets) for d, datasets in loaded if datasets
-            ]
+            # candidate, and the others are still offered. Each directory is
+            # summarized before the next loads, so one holds its pixels at a time.
+            candidates = []
+            for d in dirs:
+                datasets = load_series_datasets(d)
+                if not datasets:
+                    empty.append(d)
+                    continue
+                candidates.append(summarize_sequence_dir(d, datasets))
             if not candidates:
                 msg = f"no candidate of {key} holds a readable instance"
                 raise ValueError(msg)
@@ -731,7 +736,8 @@ class DICOMModel:
                 f"Disambiguation failed for {key} ({[d.name for d in dirs]}): {e}; "
                 "falling back to largest series"
             )
-            return max(dirs, key=lambda d: sum(1 for f in d.rglob("*") if f.is_file())), False
+            fallback = [d for d in dirs if d not in empty] or dirs
+            return max(fallback, key=lambda d: sum(1 for f in d.rglob("*") if f.is_file())), False
 
     def load_series_for_key(self, seq_dir: Path, key: str) -> dict:
         self._series_dirs[key] = Path(seq_dir)

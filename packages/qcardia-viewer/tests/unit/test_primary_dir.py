@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -67,4 +68,24 @@ def test_a_group_whose_directories_all_have_no_instances_falls_back(
 
     assert "candidates" not in stub  # the LLM was never asked
     assert primary in dirs
+    assert not confident
+
+
+def test_the_fallback_skips_a_directory_with_no_instances(tmp_path, monkeypatch, stub):
+    empty, real = _dirs(tmp_path, ["empty", "real"])
+    for i in range(3):  # the empty directory has the most files
+        (empty / f"r1_{i}.dcm").write_bytes(b"")
+    monkeypatch.setattr(
+        dicom_model,
+        "load_series_datasets",
+        lambda d: [] if d == empty else ["instance"],
+    )
+    # As when Ollama is not running.
+    monkeypatch.setattr(
+        dicom_model, "disambiguate_duplicates", Mock(side_effect=ConnectionError)
+    )
+
+    primary, confident = _model()._resolve_primary_dir("CINE_2CH", [empty, real], {})
+
+    assert primary == real
     assert not confident
