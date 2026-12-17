@@ -20,7 +20,7 @@ def _write_instance(sequence_dir, name, image_type, sop_class_uid=MR_IMAGE_STORA
     dataset.SOPClassUID = sop_class_uid
     dataset.SeriesDescription = name
     dataset.ImageType = list(image_type)
-    dataset.save_as(path, write_like_original=False)
+    dataset.save_as(path, enforce_file_format=True)
     return name
 
 

@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 import pydicom
-from pydicom.pixel_data_handlers.util import apply_modality_lut
+from pydicom.pixels import apply_modality_lut
 import skimage.transform
 import torch
 import torch.nn as nn

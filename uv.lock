@@ -3165,7 +3165,7 @@ requires-dist = [
     { name = "nibabel", specifier = ">=5.2" },
     { name = "numpy", specifier = ">=1.26.3" },
     { name = "opencv-python", specifier = ">=4.10" },
-    { name = "pydicom", specifier = ">=2.4.4" },
+    { name = "pydicom", specifier = ">=3.0" },
     { name = "pyyaml", specifier = ">=6.0.1" },
     { name = "qcardia-data", editable = "packages/qcardia-data" },
     { name = "qcardia-models", editable = "packages/qcardia-models" },
