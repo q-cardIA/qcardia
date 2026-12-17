@@ -718,14 +718,16 @@ class DICOMModel:
             # SKIPPED_IMAGE_TYPE_VALUES), while a label cache written before that
             # filter still gives it a key. It cannot be summarized, so it is no
             # candidate, and the others are still offered. Each directory is
-            # summarized before the next loads, so one holds its pixels at a time.
+            # summarized and deleted before the next loads, so one holds its
+            # pixels at a time.
             candidates = []
             for d in dirs:
                 datasets = load_series_datasets(d)
-                if not datasets:
+                if datasets:
+                    candidates.append(summarize_sequence_dir(d, datasets))
+                else:
                     empty.append(d)
-                    continue
-                candidates.append(summarize_sequence_dir(d, datasets))
+                del datasets
             if not candidates:
                 msg = f"no candidate of {key} holds a readable instance"
                 raise ValueError(msg)
