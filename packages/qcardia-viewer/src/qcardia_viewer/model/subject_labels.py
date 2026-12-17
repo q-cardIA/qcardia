@@ -6,9 +6,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 SIDECAR_NAME = ".cardisort.json"
-# Older labels are made again. 2: Siemens series of one protocol are classified together.
-# 3: the duplicate disambiguation prefers dark-blood LGE.
-LABELS_VERSION = 4
+# Older labels are made again.
+LABELS_VERSION = 5
 
 
 @dataclass
