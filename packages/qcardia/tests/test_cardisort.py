@@ -42,7 +42,7 @@ def _write_series_dir(
     dataset.Manufacturer = manufacturer
     for keyword, value in attributes.items():
         setattr(dataset, keyword, value)
-    dataset.save_as(sequence_dir / "image.dcm", write_like_original=False)
+    dataset.save_as(sequence_dir / "image.dcm", enforce_file_format=True)
     return sequence_dir
 
 
