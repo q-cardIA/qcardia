@@ -6,6 +6,7 @@ import yaml
 from tqdm import tqdm
 
 from qcardia_data import DataModule
+from qcardia_models.config import get_model_config
 from qcardia_models.losses import DiceCELoss
 from qcardia_models.models import UNet2d
 from qcardia_models.utils import seed_everything
@@ -17,6 +18,7 @@ def main():
     # settings, as well as paths to data.
     config_path = Path("demo/train-demo-config.yaml")
     config = yaml.load(Path.open(config_path), Loader=yaml.FullLoader)
+    get_model_config(config)  # raises with conversion guidance for an old layout
 
     # seed for reproducibility
     seed_everything(config["experiment"]["seed"])
@@ -52,10 +54,10 @@ def main():
         dice_classes_weights=config["loss"]["dice_classes_weights"],
     )
     unet_model = UNet2d(
-        nr_input_channels=config["unet"]["nr_image_channels"],
-        channels_list=config["unet"]["channels_list"],
-        nr_output_classes=config["unet"]["nr_output_classes"],
-        nr_output_scales=config["unet"]["nr_output_scales"],
+        nr_input_channels=config["model"]["unet"]["nr_image_channels"],
+        channels_list=config["model"]["unet"]["channels_list"],
+        nr_output_classes=config["model"]["unet"]["nr_output_classes"],
+        nr_output_scales=config["model"]["unet"]["nr_output_scales"],
     ).to(device)
 
     # optimizer and learning rate scheduler from torch

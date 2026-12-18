@@ -1,10 +1,12 @@
 """Config parsing for inference.
 
-Reads both the older config["unet"] layout and the current config["model"]
-layout, and unwraps the nesting WandB adds when it exports a run config.
+Reads the config["model"] layout, and unwraps the nesting WandB adds when it
+exports a run config.
 """
 
 from typing import Any, Dict
+
+from qcardia_models.config import get_model_config
 
 
 class InferenceConfig:
@@ -18,13 +20,14 @@ class InferenceConfig:
 
     def __init__(self, raw_config: Dict[str, Any]):
         config = unwrap_wandb_config(raw_config)
-        model = config.get("model") or config.get("unet") or {}
+        model = get_model_config(config)
         data = config.get("data", {})
 
-        self.nr_image_channels = model.get("nr_image_channels", 1)
-        self.channels_list = _required(model, "channels_list")
-        self.nr_classes = _required(model, "nr_output_classes")
-        self.nr_output_scales = model.get("nr_output_scales", -1)
+        unet = _required(model, "unet")
+        self.nr_image_channels = unet.get("nr_image_channels", 1)
+        self.channels_list = _required(unet, "channels_list")
+        self.nr_classes = _required(unet, "nr_output_classes")
+        self.nr_output_scales = unet.get("nr_output_scales", -1)
         self.transformer_params = model.get("transformer_params")
 
         context = data.get("context_window") or {}
