@@ -851,10 +851,10 @@ class CineSeries(BaseSeries):
         self.inference_dict["grid_sample_modes"] = [
             config["data"]["image_grid_sample_mode"]
         ]
+        the_model = build_model(config).to("cpu")
         self.inference_dict["nr_output_classes"] = config["model"]["unet"][
             "nr_output_classes"
         ]
-        the_model = build_model(config).to("cpu")
         model_weights = torch.load(wandb_run_path / "files" / "last_model.pt")
         the_model.load_state_dict(model_weights)
 
@@ -1154,10 +1154,10 @@ class LGESeries(BaseSeries):
         self.inference_dict["grid_sample_modes"] = [
             config["data"]["image_grid_sample_mode"]
         ]
+        the_model = build_model(config).to("cpu")
         self.inference_dict["nr_output_classes"] = config["model"]["unet"][
             "nr_output_classes"
         ]
-        the_model = build_model(config).to("cpu")
         model_weights = torch.load(wandb_run_path / "files" / "last_model.pt")
         the_model.load_state_dict(model_weights)
 

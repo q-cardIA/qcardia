@@ -9,7 +9,7 @@ selects the architecture, and each part of the model has its own block:
         nr_image_channels: 1
         channels_list: [32, 64, 128, 256, 512, 512, 512]
         nr_output_classes: 4
-        nr_output_scales: -1
+        nr_output_scales: 1
 
     model:
       name: encoder_mlp2d
@@ -26,7 +26,7 @@ _OLD_SECTIONS = {
     "unet": (
         "Move the 'unet' section into a 'model' section with a name.",
         "model:\n  name: unet2d\n  unet:\n    nr_image_channels: 1\n"
-        "    channels_list: [...]\n    nr_output_classes: 4\n    nr_output_scales: -1",
+        "    channels_list: [...]\n    nr_output_classes: 4\n    nr_output_scales: 1",
     ),
     "encoder": (
         "Move the 'encoder' and 'mlp' sections into a 'model' section with a name.",
@@ -51,19 +51,19 @@ def get_model_config(config: Mapping) -> Mapping:
             `name`. For the old `unet` and `encoder` sections, the message says
             how to convert them.
     """
-    if "model" in config:
-        model = config["model"]
-        if "name" not in model:
-            msg = "The 'model' config section has no 'name' (for example 'unet2d')"
-            raise ValueError(msg)
-        return model
-    for section, (fix, example) in _OLD_SECTIONS.items():
-        if section in config:
-            msg = (
-                f"The '{section}' config section is no longer supported. The model "
-                f"settings must be in a 'model' section with a name. {fix} "
-                f"Expected layout:\n{example}"
-            )
-            raise ValueError(msg)
-    msg = "Config has no 'model' section"
-    raise ValueError(msg)
+    if "model" not in config:
+        for section, (fix, example) in _OLD_SECTIONS.items():
+            if section in config:
+                msg = (
+                    f"The '{section}' config section is no longer supported. The "
+                    f"model settings must be in a 'model' section with a name. {fix} "
+                    f"Expected layout:\n{example}"
+                )
+                raise ValueError(msg)
+        msg = "Config has no 'model' section"
+        raise ValueError(msg)
+    model = config["model"]
+    if "name" not in model:
+        msg = "The 'model' config section has no 'name' (for example 'unet2d')"
+        raise ValueError(msg)
+    return model

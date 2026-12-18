@@ -41,9 +41,9 @@ def _build_unet2d(model: Mapping, config: Mapping) -> nn.Module:  # noqa: ARG001
     unet = _block(model, "unet", "channels_list", "nr_output_classes")
     return UNet2d(
         nr_input_channels=unet.get("nr_image_channels", 1),
-        channels_list=list(unet["channels_list"]),
+        channels_list=unet["channels_list"],
         nr_output_classes=unet["nr_output_classes"],
-        nr_output_scales=unet.get("nr_output_scales", -1),
+        nr_output_scales=unet.get("nr_output_scales", 1),
     )
 
 
@@ -53,8 +53,8 @@ def _build_encoder_mlp2d(model: Mapping, config: Mapping) -> nn.Module:  # noqa:
     mlp = _block(model, "mlp", "channels_list")
     return EncoderMLP2d(
         nr_input_channels=encoder.get("nr_image_channels", 1),
-        encoder_channels_list=list(encoder["channels_list"]),
-        mlp_channels_list=list(mlp["channels_list"]),
+        encoder_channels_list=encoder["channels_list"],
+        mlp_channels_list=mlp["channels_list"],
         mlp_relu_slope=mlp.get("relu_slope", 0.0),
     )
 

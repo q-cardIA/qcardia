@@ -4,6 +4,7 @@ Reads the config["model"] layout (see qcardia_models.config) and unwraps the
 nesting WandB adds when it exports a run config.
 """
 
+from collections.abc import Mapping
 from typing import Any, Dict
 
 from qcardia_models.config import get_model_config
@@ -50,7 +51,7 @@ class InferenceConfig:
         return self.spatial_window > 0 or self.temporal_window > 0
 
 
-def _required(section: Dict[str, Any], key: str) -> Any:
+def _required(section: Mapping[str, Any], key: str) -> Any:
     if key not in section:
         raise ValueError(f"Required config field missing: {key}")
     return section[key]

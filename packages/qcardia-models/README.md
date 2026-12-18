@@ -79,9 +79,11 @@ model:
   unet:
     nr_image_channels: 1
     channels_list: [32, 64, 128, 256, 512, 512, 512]
-    nr_output_classes: 4   # required
-    nr_output_scales: -1
+    nr_output_classes: 4
+    nr_output_scales: 1
 ```
+
+`nr_output_classes` and `channels_list` are required. `nr_image_channels` defaults to 1 and `nr_output_scales` to 1, as in `UNet2d`.
 
 ```yaml
 model:
