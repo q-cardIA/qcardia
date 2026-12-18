@@ -17,7 +17,7 @@ authors:
     family-names: Mooij
     affiliation: Eindhoven University of Technology
     email: r.a.j.d.mooij@tue.nl
-repository-code: 'https://github.com/q-cardIA/qcardia-data'
+repository-code: 'https://github.com/q-cardIA/qcardia'
 url: 'https://github.com/q-cardIA'
 abstract: >-
   A PyTorch and MONAI based library to build and handle
@@ -30,4 +30,4 @@ keywords:
   - Medical image analysis
   - Cardiac MRI
 license: Apache-2.0
-version: 1.1.0
+version: 0.1.0

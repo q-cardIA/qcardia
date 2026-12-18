@@ -1,6 +1,6 @@
 [project]
 name = "qcardia-data"
-version = "1.1.0"
+version = "0.1.0"
 description = "PyTorch and MONAI based medical imaging data pipelines: dataloaders, augmentation, caching and dataset reformatting."
 readme = "README.md"
 license = "Apache-2.0"
