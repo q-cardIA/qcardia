@@ -71,7 +71,7 @@ For more advanced training scripts, you can look at our [ssp-cmr-cine-segmentati
 
 ### Build a model from a run config
 
-`build_model` builds the network that `model.name` names (`unet2d` or `encoder_mlp2d`). Each part of the model has its own block in the `model` section:
+`build_model` builds the network that `model.name` names (`unet2d`, `encoder_mlp2d` or `encoder_mlp2d_classifier`). Each part of the model has its own block in the `model` section:
 
 ```yaml
 model:
@@ -95,6 +95,21 @@ model:
     channels_list: [512, 512, 512]
     relu_slope: 0.0
 ```
+
+```yaml
+model:
+  name: encoder_mlp2d_classifier
+  encoder:
+    nr_image_channels: 5
+    channels_list: [32, 64, 128, 256, 512]
+  mlp:
+    channels_list: [512, 256]
+    relu_slope: 0.0
+  heads:
+    nr_classes: [15, 12]
+```
+
+`heads.nr_classes` is required. A list gives one classification head for each value, and the model returns a list of logits tensors. An int gives one head and one logits tensor. `mlp.relu_slope` is also the slope of the activation in front of the heads. If the head sizes depend on the data, for example on a label class mapping, the training script writes them into `heads.nr_classes` before it calls `build_model` and logs the run config.
 
 ```python
 from qcardia_models import build_model

@@ -4,7 +4,7 @@ A run config keeps the model settings in one `model` section. `model.name`
 selects the architecture, and each part of the model has its own block:
 
     model:
-      name: unet2d                # unet2d | encoder_mlp2d
+      name: unet2d                # unet2d | encoder_mlp2d | encoder_mlp2d_classifier
       unet:
         nr_image_channels: 1
         channels_list: [32, 64, 128, 256, 512, 512, 512]
@@ -18,6 +18,16 @@ selects the architecture, and each part of the model has its own block:
         channels_list: [32, 64, 128, 256, 512, 512, 512]
       mlp:
         channels_list: [512, 512, 512]
+
+    model:
+      name: encoder_mlp2d_classifier
+      encoder:
+        nr_image_channels: 5
+        channels_list: [32, 64, 128, 256, 512]
+      mlp:
+        channels_list: [512, 256]
+      heads:
+        nr_classes: [15, 12]      # one value for each head; an int gives one tensor
 """
 
 from collections.abc import Mapping
