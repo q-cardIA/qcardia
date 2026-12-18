@@ -140,6 +140,10 @@ class EncoderMLP2dClassifier(nn.Module):
         if isinstance(nr_head_classes, int):
             nr_head_classes = [nr_head_classes]
 
+        if len(nr_head_classes) == 0:
+            msg = "nr_head_classes must contain at least one value."
+            raise ValueError(msg)
+
         self.classification_heads = nn.ModuleList(
             [
                 nn.Linear(mlp_channels_list[-1], nr_classes)
