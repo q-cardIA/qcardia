@@ -126,6 +126,9 @@ class EncoderMLP2dClassifier(nn.Module):
             mlp_relu_slope=mlp_relu_slope,
         )
 
+        # Activation between the final MLP linear layer and the classification head(s).
+        self.feature_activation = nn.LeakyReLU(negative_slope=mlp_relu_slope)
+
         self.return_list = not isinstance(nr_head_classes, int)
 
         # Repeat isinstance so that type checkers narrow nr_head_classes. They cannot
@@ -151,7 +154,7 @@ class EncoderMLP2dClassifier(nn.Module):
             nr_head_classes is a sequence, a list with one such tensor for each
             classification head.
         """
-        features = self.backbone(x)
+        features = self.feature_activation(self.backbone(x))
 
         logits = [
             classification_head(features)
