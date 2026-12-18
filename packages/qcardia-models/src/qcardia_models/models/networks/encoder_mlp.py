@@ -1,8 +1,8 @@
 """2D U-Net encoder with an MLP head, for pretraining and for classification.
 
 EncoderMLP2d is pretrained with a contrastive loss, for example NTXentLoss, for use in
-UNet2d. EncoderMLP2dClassifier adds one or more linear classification heads to an
-EncoderMLP2d backbone.
+UNet2d. EncoderMLP2dClassifier adds a Leaky ReLU activation and one or more linear
+classification heads to an EncoderMLP2d backbone.
 
 Typical usage example::
 
@@ -87,10 +87,13 @@ class EncoderMLP2d(nn.Module):
 class EncoderMLP2dClassifier(nn.Module):
     """EncoderMLP2d backbone with one or more separate linear classification heads.
 
-    All classification heads get the same feature vectors from the backbone.
+    A Leaky ReLU activation is applied to the feature vectors from the backbone. All
+    classification heads get the same activated feature vectors.
 
     Attributes:
         backbone: The EncoderMLP2d module that calculates the feature vectors.
+        feature_activation: The Leaky ReLU activation between the last MLP layer and
+            the classification heads.
         return_list: True if forward returns a list of logits tensors, also for one
             head. False if nr_head_classes is an int, then forward returns one tensor.
         classification_heads: The linear classification heads, one for each value of
@@ -105,7 +108,7 @@ class EncoderMLP2dClassifier(nn.Module):
         nr_head_classes: int | Sequence[int],
         mlp_relu_slope: float = 0.0,
     ) -> None:
-        """Initialize the backbone and the classification heads.
+        """Initialize the backbone, the activation and the classification heads.
 
         Args:
             nr_input_channels: The number of channels of the input image.
@@ -116,7 +119,8 @@ class EncoderMLP2dClassifier(nn.Module):
                 a sequence with the number of classes of each classification head. With
                 a sequence, forward returns a list, also if it has only one value.
             mlp_relu_slope: The negative slope of the Leaky ReLU activations between the
-                MLP layers. Defaults to 0.0, which is a standard ReLU.
+                MLP layers and between the last MLP layer and the classification heads.
+                Defaults to 0.0, which is a standard ReLU.
         """
         super().__init__()
         self.backbone = EncoderMLP2d(
