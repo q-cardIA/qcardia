@@ -8,6 +8,12 @@ ordering come from the training label CSV's column headers
 the first underscore into sequence/plane, in order of first appearance. The
 "NoGroup" column is not a class: cardisort-v2 labels those series -1
 (unlabelled), and they are excluded from the loss during training.
+
+Two kinds of model are supported. A CardisortClassifier predicts the original
+label indices. A model whose config has a label_class_mapping is an
+EncoderMLP2dClassifier from qcardia-models that predicts mapped classes, and
+its input is prepared with the functions of qcardia-data that prepared its
+training images (see read_training_slices and build_label_mapped_input).
 """
 
 from __future__ import annotations
@@ -26,6 +32,26 @@ from natsort import natsorted
 from torch.nn import functional as F
 
 import qcardia.utils as utils
+from qcardia_data.pipeline.label_class_map import LabelClassMap, build_label_class_maps
+from qcardia_data.pipeline.transforms import (
+    RandResample2Dd,
+    SelectChannelsd,
+    StandardizeIntensityd,
+)
+from qcardia_data.setup.reformat.cardisort.dicom import (
+    _is_skipped_dicom,
+    _read_series_pixels,
+)
+from qcardia_data.setup.reformat.cardisort.shared import _resize_to_dominant_shape
+from qcardia_data.setup.reformat.utils import (
+    _is_dicom_file_candidate,
+    dicom_vendor,
+    group_dicom_by_protocol_name,
+    group_dicom_by_series_uid,
+    read_dicom_image,
+    remove_invalid_image_slices,
+)
+from qcardia_models.models import EncoderMLP2dClassifier
 from qcardia_models.models.networks.encoder_mlp import EncoderMLP2d
 
 SEQUENCE_NAMES = {
@@ -51,6 +77,13 @@ PLANE_NAMES = {
 # which prepares the training images.
 FRAME_LOCATIONS = (0.1, 0.3, 0.5, 0.7, 0.9)
 MAX_VALID_FRAME_INTENSITY = 7000.0
+
+# The validity check of the reformat that builds the training images of a
+# label-mapped model (_save_series_nifti in qcardia-data): an image is left out
+# if a stored value is below 0 or above 7000, is NaN or infinite, or if its
+# values are (almost) all the same.
+MIN_VALID_IMAGE_INTENSITY = 0.0
+MIN_VALID_IMAGE_STD = 1e-4
 
 
 class CardisortClassifier(nn.Module):
@@ -79,14 +112,23 @@ class CardisortClassifier(nn.Module):
         return self.seq_head(features), self.plane_head(features)
 
 
-def load_cardisort_model(wandb_run_path: Path) -> tuple[CardisortClassifier, dict]:
-    """Loads a trained CardisortClassifier and its config from a WandB run directory."""
+def load_cardisort_model(wandb_run_path: Path) -> tuple[nn.Module, dict]:
+    """Load a trained Cardisort model and its config from a WandB run directory.
+
+    A config with a label_class_mapping gives an EncoderMLP2dClassifier with the
+    weights of last_model.pt (see _load_label_mapped_model). Other configs give a
+    CardisortClassifier with the weights of best_model.pt.
+    """
     config_path = wandb_run_path / "files" / "config.yaml"
     with config_path.open() as f:
         raw_config = yaml.safe_load(f) or {}
     config = {
         k: v["value"] for k, v in raw_config.items() if isinstance(v, dict) and "value" in v
     }
+
+    label_class_maps = build_label_class_maps(config)
+    if label_class_maps is not None:
+        return _load_label_mapped_model(wandb_run_path, config, label_class_maps), config
 
     n_channels = config["model"]["nr_input_channels"]
     if n_channels != len(FRAME_LOCATIONS):
@@ -99,6 +141,94 @@ def load_cardisort_model(wandb_run_path: Path) -> tuple[CardisortClassifier, dic
     model_weights_path = wandb_run_path / "files" / "best_model.pt"
     model.load_state_dict(torch.load(model_weights_path, map_location="cpu"))
     return model, config
+
+
+def _check_label_mapped_preprocessing(config: dict) -> None:
+    """Raise if the config has a preprocessing step that inference does not do.
+
+    The steps of build_label_mapped_input are checked, so the input cannot
+    silently differ from the training input.
+    """
+    data_config = config["data"]
+    unsupported = []
+    if data_config.get("dimensionality") != "2D":
+        unsupported.append(f"dimensionality {data_config.get('dimensionality')}")
+    if data_config.get("translate_to_center"):
+        unsupported.append("translate_to_center")
+    intensity = data_config["intensity"]
+    if intensity["normalization_mode"] != "standardize":
+        unsupported.append(f"normalization_mode {intensity['normalization_mode']}")
+    if intensity["reference_level"] not in ("channel", "current"):
+        unsupported.append(f"reference_level {intensity['reference_level']}")
+    if intensity["clamp"]["active"]:
+        unsupported.append("clamp")
+    for name, settings in (data_config.get("preprocessing") or {}).items():
+        if name != "select_channels" and not settings["is_augmentation"]:
+            unsupported.append(f"preprocessing {name}")
+    if unsupported:
+        msg = f"Preprocessing not supported for inference: {', '.join(unsupported)}"
+        raise NotImplementedError(msg)
+
+
+def _load_label_mapped_model(
+    wandb_run_path: Path, config: dict, label_class_maps: dict[str, LabelClassMap]
+) -> EncoderMLP2dClassifier:
+    """Build the EncoderMLP2dClassifier of a run and load last_model.pt.
+
+    The model is built as the training script builds it, with one head for the
+    mapped sequence classes and one for the mapped plane classes.
+    """
+    _check_label_mapped_preprocessing(config)
+    nr_head_classes = tuple(
+        min(label_class_maps[label_name].nr_classes, config["model"][max_key])
+        for label_name, max_key in (
+            ("sequence", "max_nr_sequence_classes"),
+            ("plane", "max_nr_plane_classes"),
+        )
+    )
+    model = EncoderMLP2dClassifier(
+        nr_input_channels=config["data"]["preprocessing"]["select_channels"]["nr_channels"],
+        encoder_channels_list=config["model"]["encoder_channels"],
+        mlp_channels_list=config["model"]["mlp_channels"],
+        nr_head_classes=nr_head_classes,
+    )
+    # The weights were trained with qcardia-models af9066d, from before #111
+    # added an activation between the backbone and the heads. That activation
+    # has no weights, so the checkpoint loads without it, but it would change
+    # the logits.
+    model.feature_activation = nn.Identity()
+    model_weights_path = wandb_run_path / "files" / "last_model.pt"
+    model.load_state_dict(
+        torch.load(model_weights_path, map_location="cpu", weights_only=True)
+    )
+    return model
+
+
+def get_class_names(config: dict) -> tuple[dict[int, str], dict[int, str]]:
+    """Return the sequence and plane name of each output of the model of a config.
+
+    With a label_class_mapping, an output is a mapped class, named as in the
+    training metrics: the original names of a group of classes are joined with
+    "|", and the last class is "other".
+    """
+    label_class_maps = build_label_class_maps(config)
+    if label_class_maps is None:
+        return SEQUENCE_NAMES, PLANE_NAMES
+    return (
+        _mapped_class_names(label_class_maps["sequence"], SEQUENCE_NAMES),
+        _mapped_class_names(label_class_maps["plane"], PLANE_NAMES),
+    )
+
+
+def _mapped_class_names(
+    label_class_map: LabelClassMap, original_names: dict[int, str]
+) -> dict[int, str]:
+    names = {
+        mapped_idx: "|".join(original_names.get(idx, str(idx)) for idx in group)
+        for mapped_idx, group in enumerate(label_class_map.groups)
+    }
+    names[label_class_map.other_class_idx] = "other"
+    return names
 
 
 def get_sequence_dirs(patient: Path) -> list[Path]:
@@ -463,6 +593,90 @@ def build_cardisort_input(
     return standardized.unsqueeze(0)  # (1, n_channels, target_h, target_w)
 
 
+def read_training_slices(sequence_dirs: list[Path]) -> list[np.ndarray]:
+    """Read the images of a group of directories as the training reformat does.
+
+    The reformat is _process_dicom_subject and _save_series_nifti in qcardia-data.
+    The files are read in natural order. The images are ordered as in training:
+    Siemens by (SeriesTime, SeriesInstanceUID, InstanceNumber), other vendors per
+    SeriesInstanceUID by InstanceNumber. Images skipped by their ImageType (see
+    _is_skipped_dicom), colour images and invalid images (see
+    MIN_VALID_IMAGE_INTENSITY) are left out, and the others are resized to their
+    most common shape. Only the grouping into series differs from training: the
+    group comes from group_sequence_dirs.
+    """
+    files = natsorted(
+        f for d in sequence_dirs for f in d.rglob("*") if _is_dicom_file_candidate(f)
+    )
+    datasets = [ds for f in files if (ds := read_dicom_image(f)) is not None]
+    manufacturer = next(
+        (str(ds.Manufacturer) for ds in datasets if getattr(ds, "Manufacturer", "")), ""
+    )
+    group_by = (
+        group_dicom_by_protocol_name
+        if dicom_vendor(manufacturer) == "Siemens"
+        else group_dicom_by_series_uid
+    )
+    kept_datasets = [
+        ds
+        for series_datasets in group_by(datasets).values()
+        for ds in series_datasets
+        if not _is_skipped_dicom(ds)
+    ]
+    slices, _ = _read_series_pixels(kept_datasets)
+    valid_slices = remove_invalid_image_slices(
+        slices,
+        min_intensity=MIN_VALID_IMAGE_INTENSITY,
+        max_intensity=MAX_VALID_FRAME_INTENSITY,
+        min_std=MIN_VALID_IMAGE_STD,
+    )
+    return _resize_to_dominant_shape(valid_slices) if valid_slices else []
+
+
+def build_label_mapped_input(slices: list[np.ndarray], config: dict) -> torch.Tensor:
+    """Make the label-mapped model input of the images of one series.
+
+    The steps are those of the data pipeline of qcardia-data for a training
+    image without augmentation. The lowest value of the series is subtracted
+    (ProcessIntensityd, when the training images are cached). Then the
+    select_channels step picks evenly spaced images, with zero images added at
+    the end of a series with too few (SelectChannelsd). The images are resampled
+    to the target size and pixel spacing (RandResample2Dd, with a pixel spacing
+    of 1 as in the training NIfTI files) and standardized (StandardizeIntensityd).
+
+    Returns:
+        A (1, nr_channels, target_h, target_w) tensor.
+    """
+    if not slices:
+        msg = "No valid images in series"
+        raise ValueError(msg)
+    data_config = config["data"]
+    select_channels = data_config["preprocessing"]["select_channels"]
+
+    image = torch.from_numpy(np.stack(slices).astype(np.float32))
+    data = {
+        "image": image - image.min(),
+        "image_meta_dict": {"pixdim": torch.ones(3)},
+    }
+    data = SelectChannelsd(
+        keys="image",
+        nr_channels=select_channels["nr_channels"],
+        padding_mode=select_channels["padding_mode"],
+    )(data)
+    data = RandResample2Dd(
+        keys="image",
+        label_meta_keys=[None],
+        target_pixdim=data_config["target_pixdim"],
+        target_size=data_config["target_size"],
+        grid_sample_modes=[data_config["image_grid_sample_mode"]],
+    )(data)
+    data = StandardizeIntensityd(
+        keys="image",
+        per_channel=data_config["intensity"]["reference_level"] == "channel",
+    )(data)
+    return data["image"].unsqueeze(0)
+
+
 def print_class_probs(head_name: str, probs: torch.Tensor, class_names: dict) -> None:
     """Prints every class's predicted probability for a classification head,
     sorted highest first."""
@@ -493,13 +707,31 @@ def load_series_group_datasets(sequence_dirs: list[Path]) -> list[pydicom.Datase
     return [ds for datasets in series for ds in datasets]
 
 
+def build_model_input(sequence_dirs: list[Path], config: dict) -> torch.Tensor | None:
+    """Make the model input of a group of directories, or None without images.
+
+    The input is prepared for the kind of model of the config (see the module
+    docstring).
+    """
+    if build_label_class_maps(config) is not None:
+        slices = read_training_slices(sequence_dirs)
+        return build_label_mapped_input(slices, config) if slices else None
+    datasets = load_series_group_datasets(sequence_dirs)
+    if not datasets:
+        return None
+    return build_cardisort_input(
+        datasets,
+        config["model"]["nr_input_channels"],
+        tuple(config["data"]["target_pixdim"]),
+        tuple(config["data"]["target_size"]),
+        config["data"]["image_grid_sample_mode"],
+    )
+
+
 def classify_sequence_dir(
     sequence_dirs: Path | list[Path],
     model: nn.Module,
-    n_channels: int,
-    target_pixdim: tuple[float, float],
-    target_size: tuple[int, int],
-    grid_sample_mode: str,
+    config: dict,
     verbose: bool = False,
 ) -> tuple[str, str] | None:
     """Predicts the (sequence, plane) label pair for a sequence directory, or
@@ -509,13 +741,9 @@ def classify_sequence_dir(
     if isinstance(sequence_dirs, Path):
         sequence_dirs = [sequence_dirs]
     try:
-        datasets = load_series_group_datasets(sequence_dirs)
-        if not datasets:
+        input_tensor = build_model_input(sequence_dirs, config)
+        if input_tensor is None:
             return None
-
-        input_tensor = build_cardisort_input(
-            datasets, n_channels, target_pixdim, target_size, grid_sample_mode
-        )
         model.eval()
         with torch.no_grad():
             seq_logits, plane_logits = model(input_tensor)
@@ -526,14 +754,15 @@ def classify_sequence_dir(
 
     seq_probs = torch.softmax(seq_logits, dim=1).squeeze(0)
     plane_probs = torch.softmax(plane_logits, dim=1).squeeze(0)
+    sequence_names, plane_names = get_class_names(config)
 
     if verbose:
-        print_class_probs("sequence", seq_probs, SEQUENCE_NAMES)
-        print_class_probs("plane", plane_probs, PLANE_NAMES)
+        print_class_probs("sequence", seq_probs, sequence_names)
+        print_class_probs("plane", plane_probs, plane_names)
 
     seq_idx = int(torch.argmax(seq_probs))
     plane_idx = int(torch.argmax(plane_probs))
     return (
-        SEQUENCE_NAMES.get(seq_idx, f"seq_class_{seq_idx}"),
-        PLANE_NAMES.get(plane_idx, f"plane_class_{plane_idx}"),
+        sequence_names.get(seq_idx, f"seq_class_{seq_idx}"),
+        plane_names.get(plane_idx, f"plane_class_{plane_idx}"),
     )
