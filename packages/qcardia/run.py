@@ -36,13 +36,7 @@ for patient in patient_list[:]:
     sequence_classifications = {}
     for group in group_sequence_dirs(sequence_dirs):
         prediction = classify_sequence_dir(
-            group,
-            cardisort_model,
-            cardisort_config["model"]["nr_input_channels"],
-            tuple(cardisort_config["data"]["target_pixdim"]),
-            tuple(cardisort_config["data"]["target_size"]),
-            cardisort_config["data"]["image_grid_sample_mode"],
-            verbose=False,
+            group, cardisort_model, cardisort_config, verbose=False
         )
         if prediction is None:
             continue

@@ -541,14 +541,7 @@ class DICOMModel:
         # Siemens splits an acquisition into series (e.g. a perfusion run's slices and AIF): classified together.
         prediction_by_dir = {}
         for group in group_sequence_dirs(sequence_dirs):
-            prediction = classify_sequence_dir(
-                group,
-                model,
-                config["model"]["nr_input_channels"],
-                tuple(config["data"]["target_pixdim"]),
-                tuple(config["data"]["target_size"]),
-                config["data"]["image_grid_sample_mode"],
-            )
+            prediction = classify_sequence_dir(group, model, config)
             prediction_by_dir.update(dict.fromkeys(group, prediction))
 
         descriptors = []
