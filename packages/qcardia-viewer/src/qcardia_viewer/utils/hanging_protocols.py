@@ -3,11 +3,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
-PERF_STRESS_KEY = "PERF_STRESS_SAX"
-PERF_REST_KEY = "PERF_REST_SAX"
+from qcardia.primary_series import FLOW_KEYS, PERF_REST_KEY, PERF_STRESS_KEY
+
 PERF_KEY = "PERF_SAX"  # a perfusion run that is neither stress nor rest
 # A flow acquisition loads as its velocity (the key) and its magnitude (key + suffix).
-FLOW_KEYS = {"aorta": "PC_AORTA", "pulmonary": "PC_MPA"}
 FLOW_MAGNITUDE_SUFFIX = "_MAG"
 
 
