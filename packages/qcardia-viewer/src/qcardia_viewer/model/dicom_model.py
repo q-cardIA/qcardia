@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import logging
-from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -23,16 +22,15 @@ from qcardia.cardisort import (
     get_sequence_dirs,
     group_sequence_dirs,
     load_cardisort_model,
-    load_series_datasets,
 )
-from qcardia.disambiguate import (
-    FLOW_SEQUENCE_NAME,
-    PERFUSION_SEQUENCE_NAMES,
-    disambiguate_duplicates,
-    select_flow_series,
-    select_lge_series,
-    select_perfusion_series,
-    summarize_sequence_dir,
+from qcardia.disambiguate import FLOW_SEQUENCE_NAME, PERFUSION_SEQUENCE_NAMES
+from qcardia.primary_series import (
+    PERFUSION_RUN_KEYS,
+    choose_with_llm,
+    find_flow_keys,
+    find_perfusion_keys,
+    select_primary_series,
+    series_key,
 )
 from qcardia.series import BaseSeries, CineSeries, FlowSeries, LGESeries, PerfusionSeries
 
@@ -44,15 +42,12 @@ from qcardia_viewer.model.subject_labels import (
     save_labels,
     update_primary,
 )
-from qcardia_viewer.utils.hanging_protocols import FLOW_KEYS, FLOW_MAGNITUDE_SUFFIX, PERF_REST_KEY, PERF_STRESS_KEY
+from qcardia_viewer.utils.hanging_protocols import FLOW_KEYS, FLOW_MAGNITUDE_SUFFIX
 from qcardia_viewer.utils.windowing import dicom_window, percentile_window, window_to_uint8
 from qcardia_viewer.view.volume_geometry import VolumeGeometry
 
-CARDISORT_SEQUENCE_TO_PREFIX = {"CINE": "CINE", "DBLGE": "LGE", "WBLGE": "LGE"}
-CARDISORT_SUPPORTED_PLANES = {"SAX", "2CH", "3CH", "4CH"}
 # Series that are read first load first; the perfusion runs are the largest.
 _LOAD_ORDER = ("CINE_SAX", "CINE", "LGE_SAX", "LGE", "PC", "PERF_STRESS_SAX", "PERF")
-PERFUSION_RUN_KEYS = {"stress": PERF_STRESS_KEY, "rest": PERF_REST_KEY}
 PERFUSION_CACHE_KEY = "PERF"
 FLOW_CACHE_KEY = "PC"
 
@@ -552,13 +547,9 @@ class DICOMModel:
                 continue
 
             sequence_name, plane_name = prediction
-            prefix = CARDISORT_SEQUENCE_TO_PREFIX.get(sequence_name)
-            key = (
-                f"{prefix}_{plane_name}"
-                if prefix is not None and plane_name in CARDISORT_SUPPORTED_PLANES
-                else None
+            descriptors.append(
+                SequenceDescriptor(seq_dir, sequence_name, plane_name, series_key(sequence_name, plane_name))
             )
-            descriptors.append(SequenceDescriptor(seq_dir, sequence_name, plane_name, key))
 
         return descriptors
 
@@ -569,93 +560,76 @@ class DICOMModel:
         cached = load_labels(folder_path) if use_cache else None
         primary_by_key = cached.primary_by_key if cached is not None else {}
 
-        classified: dict[str, Path] = {}
+        labels = {d.path: (d.sequence_name, d.plane_name) for d in descriptors}
         resolved: dict[str, dict] = {}
-        self._lge_dirs = {}
-        perfusion_entry = self._assign_perfusion_keys(descriptors, primary_by_key)
+        perfusion_keys, perfusion_entry = self._perfusion_keys(descriptors, labels, primary_by_key)
         if perfusion_entry is not None:
             resolved[PERFUSION_CACHE_KEY] = perfusion_entry
-        flow_entry = self._assign_flow_keys(descriptors, primary_by_key)
+        flow_keys, flow_entry = self._flow_keys(descriptors, labels, primary_by_key)
         if flow_entry is not None:
             resolved[FLOW_CACHE_KEY] = flow_entry
 
-        dirs_by_key: dict[str, list[SequenceDescriptor]] = defaultdict(list)
-        for d in descriptors:
-            if d.key is not None:
-                dirs_by_key[d.key].append(d)
-        for key, group in dirs_by_key.items():
-            dirs = [d.path for d in group]
-            if key in self._perfusion_dirs:
-                # Siemens stores each slice of a run as its own series: all of them make up the run.
-                classified[key] = dirs[0]
-                for d in group:
-                    d.is_primary = True
-                continue
-            if key in self._flow_dirs:  # the series of the acquisition load together, as one
-                classified[key] = dirs[0]
-                for d in group:
-                    d.is_primary = d.path == dirs[0]
-                continue
-            if key.startswith("LGE_"):  # a Siemens LGE is a magnitude and a PSIR series: one candidate
-                acquisitions = select_lge_series(dirs)
-                self._lge_dirs.update({p: a for a in acquisitions for p in a})
-                dirs = [a[0] for a in acquisitions]
-            primary, confident = self._resolve_primary_dir(key, dirs, primary_by_key)
-            classified[key] = primary
-            primary_dirs = self._lge_dirs.get(primary, [primary])
-            for d in group:
-                d.is_primary = d.path in primary_dirs
-            # A fallback guess must not be cached, or it can never be revisited.
-            if len(dirs) > 1 and confident:
-                resolved[key] = {"candidates": sorted(p.name for p in dirs), "primary": primary.name}
+        choice = select_primary_series(
+            labels,
+            lambda key, candidates: self._choose_primary(key, candidates, primary_by_key),
+            perfusion_keys=perfusion_keys,
+            flow_keys=flow_keys,
+        )
+        perfusion_run_keys = set(PERFUSION_RUN_KEYS.values())
+        flow_vessel_keys = set(FLOW_KEYS.values())
+        self._perfusion_dirs = {k: c.dirs for k, c in choice.choices.items() if k in perfusion_run_keys}
+        self._flow_dirs = {k: c.dirs for k, c in choice.choices.items() if k in flow_vessel_keys}
+        self._lge_dirs = choice.acquisition_dirs
 
+        for d in descriptors:
+            d.key = choice.key_by_dir[d.path]
+            key_choice = choice.choices.get(d.key)
+            if key_choice is None:
+                d.is_primary = False
+            elif d.key in flow_vessel_keys:  # one card for the acquisition, which loads all its series
+                d.is_primary = d.path == key_choice.primary
+            else:
+                d.is_primary = d.path in key_choice.dirs
+
+        classified = {key: c.primary for key, c in choice.choices.items()}
+        for key, c in choice.choices.items():
+            # A fallback guess must not be cached, or it can never be revisited.
+            if c.decided_by == "choose":
+                resolved[key] = {"candidates": sorted(p.name for p in c.candidates), "primary": c.primary.name}
         return classified, resolved
 
-    def _assign_perfusion_keys(self, descriptors: list[SequenceDescriptor], primary_by_key: dict) -> dict | None:
-        """Gives the dirs of the stress and rest runs their keys; test runs and unmatched dirs get none.
-        The keys are cached with the series, so a cached grouping holds while its candidates match."""
+    def _perfusion_keys(
+        self, descriptors: list[SequenceDescriptor], labels: dict, primary_by_key: dict
+    ) -> tuple[dict[Path, str], dict | None]:
+        """The keys of the stress and rest runs, and their cache entry. The keys are cached with
+        the series, so a cached grouping holds while its candidates match."""
         perfusion = [d for d in descriptors if d.sequence_name in PERFUSION_SEQUENCE_NAMES]
-        entry = {"candidates": sorted(d.path.name for d in perfusion)} if perfusion else None
-        if entry is not None and primary_by_key.get(PERFUSION_CACHE_KEY) != entry:
-            try:
-                runs = select_perfusion_series([d.path for d in perfusion])
-            except Exception as e:
-                logging.warning(f"Could not group the perfusion series into stress and rest runs: {e}")
-                runs, entry = {}, None  # a failure must not be cached, or it can never be revisited
-            key_by_dir = {p: PERFUSION_RUN_KEYS[role] for role, dirs in runs.items() for p in dirs}
-            for d in perfusion:
-                d.key = key_by_dir.get(d.path)
+        if not perfusion:
+            return {}, None
+        entry = {"candidates": sorted(d.path.name for d in perfusion)}
+        if primary_by_key.get(PERFUSION_CACHE_KEY) == entry:
+            return {d.path: d.key for d in perfusion if d.key is not None}, entry
+        try:
+            return find_perfusion_keys(labels), entry
+        except Exception as e:
+            logging.warning(f"Could not group the perfusion series into stress and rest runs: {e}")
+            return {}, None  # a failure must not be cached, or it can never be revisited
 
-        self._perfusion_dirs = defaultdict(list)
-        for d in perfusion:
-            if d.key is not None:
-                self._perfusion_dirs[d.key].append(d.path)
-        return entry
-
-    def _assign_flow_keys(self, descriptors: list[SequenceDescriptor], primary_by_key: dict) -> dict | None:
-        """Gives the series of each vessel's flow acquisition its key. As for perfusion, the keys
-        are cached with the series and hold while the subject's series are the same."""
-        has_flow = any(d.sequence_name == FLOW_SEQUENCE_NAME for d in descriptors)
-        entry = {"candidates": sorted(d.path.name for d in descriptors)} if has_flow else None
-        if primary_by_key.get(FLOW_CACHE_KEY) != entry:
-            for d in descriptors:
-                if d.key is not None and d.key.startswith("PC_"):
-                    d.key = None
-            try:
-                selected = select_flow_series({d.path: (d.sequence_name, d.plane_name) for d in descriptors})
-            except Exception as e:
-                logging.warning(f"Could not find the flow acquisitions: {e}")
-                selected, entry = {}, None  # a failure must not be cached, or it can never be revisited
-            key_by_dir = {p: FLOW_KEYS[vessel] for vessel, dirs in selected.items() for p in dirs}
-            for d in descriptors:
-                if d.path in key_by_dir:
-                    d.key = key_by_dir[d.path]
-
-        self._flow_dirs = defaultdict(list)
-        for d in descriptors:
-            if d.key is not None and d.key.startswith("PC_"):
-                self._flow_dirs[d.key].append(d.path)
-        return entry
+    def _flow_keys(
+        self, descriptors: list[SequenceDescriptor], labels: dict, primary_by_key: dict
+    ) -> tuple[dict[Path, str], dict | None]:
+        """The keys of each vessel's flow acquisition, and their cache entry. As for perfusion,
+        the keys are cached with the series and hold while the subject's series are the same."""
+        if not any(d.sequence_name == FLOW_SEQUENCE_NAME for d in descriptors):
+            return {}, None
+        entry = {"candidates": sorted(d.path.name for d in descriptors)}
+        if primary_by_key.get(FLOW_CACHE_KEY) == entry:
+            return {d.path: d.key for d in descriptors if d.key is not None and d.key.startswith("PC_")}, entry
+        try:
+            return find_flow_keys(labels), entry
+        except Exception as e:
+            logging.warning(f"Could not find the flow acquisitions: {e}")
+            return {}, None  # a failure must not be cached, or it can never be revisited
 
     def classify_patient_folder(self, folder_path) -> dict[str, Path]:
         descriptors, _ = self._describe_patient_folder(folder_path)
@@ -689,50 +663,15 @@ class DICOMModel:
         """Keeps a manual reclassification (reassign_series) from being reverted by a stale sidecar entry."""
         update_primary(Path(folder_path), key, candidate_names, primary_name)
 
-    def _resolve_primary_dir(
-        self, key: str, dirs: list[Path], primary_by_key: dict
-    ) -> tuple[Path, bool]:
-        """Second element is False when the primary is a fallback guess rather than a real decision."""
-        if len(dirs) == 1:
-            return dirs[0], True
-
-        signature = sorted(d.name for d in dirs)
+    def _choose_primary(self, key: str, candidates: list[Path], primary_by_key: dict) -> Path | None:
+        """The cached choice while the candidates are the same, else the LLM's (see choose_with_llm)."""
         entry = primary_by_key.get(key)
-        if entry is not None and entry.get("candidates") == signature:
-            cached = next((d for d in dirs if d.name == entry.get("primary")), None)
+        if entry is not None and entry.get("candidates") == sorted(d.name for d in candidates):
+            cached = next((d for d in candidates if d.name == entry.get("primary")), None)
             if cached is not None:
-                return cached, True
+                return cached
             logging.warning(f"Cached primary for {key} points at a missing dir, recomputing")
-
-        prefix, _, plane_name = key.partition("_")
-        empty = []
-        try:
-            # A directory can hold no instance the classifier may see (see
-            # SKIPPED_IMAGE_TYPE_VALUES), while a label cache written before that
-            # filter still gives it a key. It cannot be summarized, so it is no
-            # candidate, and the others are still offered. Each directory is
-            # summarized and deleted before the next loads, so one holds its
-            # pixels at a time.
-            candidates = []
-            for d in dirs:
-                datasets = load_series_datasets(d)
-                if datasets:
-                    candidates.append(summarize_sequence_dir(d, datasets))
-                else:
-                    empty.append(d)
-                del datasets
-            if not candidates:
-                msg = f"no candidate of {key} holds a readable instance"
-                raise ValueError(msg)
-            result = disambiguate_duplicates((prefix, plane_name), candidates)
-            return next(d for d in dirs if d.name == result["primary_series"]), True
-        except Exception as e:
-            logging.warning(
-                f"Disambiguation failed for {key} ({[d.name for d in dirs]}): {e}; "
-                "falling back to largest series"
-            )
-            fallback = [d for d in dirs if d not in empty] or dirs
-            return max(fallback, key=lambda d: sum(1 for f in d.rglob("*") if f.is_file())), False
+        return choose_with_llm(key, candidates)
 
     def load_series_for_key(self, seq_dir: Path, key: str) -> dict:
         self._series_dirs[key] = Path(seq_dir)
