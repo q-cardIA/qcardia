@@ -1,12 +1,14 @@
 from pathlib import Path
 
 import pydicom
+import pytest
 from pydicom.dataset import FileDataset, FileMetaDataset
 from pydicom.uid import ExplicitVRLittleEndian
 
 from qcardia.cardisort import (
     _cluster_by_acquisition_time,
     get_acquisition_time_seconds,
+    get_sequence_dirs,
     group_sequence_dirs,
 )
 
@@ -170,3 +172,24 @@ def test_group_sequence_dirs_leaves_other_vendors_alone(tmp_path):
         **common,
     )
     assert group_sequence_dirs([first, second]) == [[first], [second]]
+
+
+@pytest.mark.parametrize("copy_folder", ["cardisort", "CardiSort"])
+def test_get_sequence_dirs_leaves_out_copies_segmentations_hidden_folders_and_files(
+    tmp_path: Path, copy_folder: str
+) -> None:
+    """Only the series folders of an exam are listed, in natural order."""
+    for name in [
+        "series_10",
+        "series_2",
+        copy_folder,
+        "series_2_segmentation",
+        ".cache",
+    ]:
+        (tmp_path / name).mkdir()
+    (tmp_path / "DICOMDIR").write_bytes(b"")
+
+    assert get_sequence_dirs(tmp_path) == [
+        tmp_path / "series_2",
+        tmp_path / "series_10",
+    ]
