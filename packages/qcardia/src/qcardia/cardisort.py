@@ -70,6 +70,10 @@ PLANE_NAMES = {
     -1: "unlabelled",
 }
 
+# The CardiSort run script can copy the primary series of an exam to
+# <exam>/cardisort/<key>/, and these copies are no series of the exam.
+CARDISORT_COPY_FOLDER = "cardisort"
+
 
 # Frame positions, as fractions of the valid frames of a series, and the
 # intensity above which a frame counts as an unexpected reconstruction. Both
@@ -233,7 +237,8 @@ def _mapped_class_names(
 
 def get_sequence_dirs(patient: Path) -> list[Path]:
     """All raw-sequence subdirectories for a patient, excluding derived
-    outputs (e.g. "*_segmentation") and hidden files (e.g. ".DS_Store")."""
+    outputs (e.g. "*_segmentation"), the folder of copies of the primary series
+    (CARDISORT_COPY_FOLDER, any case) and hidden files (e.g. ".DS_Store")."""
     return natsorted(
         [
             f
@@ -241,6 +246,7 @@ def get_sequence_dirs(patient: Path) -> list[Path]:
             if f.is_dir()
             and not f.name.startswith(".")
             and not f.name.endswith("_segmentation")
+            and f.name.lower() != CARDISORT_COPY_FOLDER
         ]
     )
 
