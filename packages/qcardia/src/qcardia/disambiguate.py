@@ -13,6 +13,7 @@ the intended series instead of an arbitrary one.
 from __future__ import annotations
 
 import json
+import logging
 from collections import Counter
 from pathlib import Path
 
@@ -278,10 +279,10 @@ def select_perfusion_series(perfusion_dirs: list[Path]) -> dict:
     longest = max(run["n_dynamics"] for run in runs)
     runs = [r for r in runs if r["n_dynamics"] >= TEST_RUN_DYNAMICS_FRACTION * longest]
     if len(runs) != 2:
-        print(
-            f"    Warning: expected a stress and a rest perfusion run, found "
-            f"{len(runs)}: {[[d.name for d in r['dirs']] for r in runs]}; "
-            f"perfusion skipped."
+        logging.warning(
+            "Expected a stress and a rest perfusion run, found %d: %s; perfusion skipped.",
+            len(runs),
+            [[d.name for d in r["dirs"]] for r in runs],
         )
         return {}
 

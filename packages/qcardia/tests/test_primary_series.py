@@ -1,3 +1,5 @@
+import logging
+from pathlib import Path
 from unittest.mock import Mock
 
 import pydicom
@@ -5,7 +7,7 @@ import pytest
 from pydicom.dataset import FileDataset, FileMetaDataset
 from pydicom.uid import ExplicitVRLittleEndian
 
-from qcardia import primary_series
+from qcardia import disambiguate, primary_series
 from qcardia.primary_series import (
     choose_with_llm,
     largest_series,
@@ -189,6 +191,24 @@ def test_a_failed_perfusion_rule_gives_no_perfusion_keys(tmp_path, monkeypatch):
 
     assert choice.key_by_dir == {run: None}
     assert choice.choices == {}
+
+
+def test_a_perfusion_exam_without_two_runs_logs_a_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The warning goes to the log, where a caller such as a run script keeps it."""
+    run = tmp_path / "perf_stress"
+    monkeypatch.setattr(
+        disambiguate,
+        "_summarize_perfusion_dir",
+        lambda d: {"dir": d, "n_dynamics": 60, "start_time": 0.0, "end_time": 60.0},
+    )
+
+    with caplog.at_level(logging.WARNING):
+        keys = primary_series.find_perfusion_keys({run: ("PERF", "SAX")})
+
+    assert keys == {}
+    assert "found 1: [['perf_stress']]; perfusion skipped" in caplog.text
 
 
 def test_a_flow_acquisition_keeps_its_series_whatever_their_label(
