@@ -193,22 +193,71 @@ def test_a_failed_perfusion_rule_gives_no_perfusion_keys(tmp_path, monkeypatch):
     assert choice.choices == {}
 
 
-def test_a_perfusion_exam_without_two_runs_logs_a_warning(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    """The warning goes to the log, where a caller such as a run script keeps it."""
-    run = tmp_path / "perf_stress"
+def _perfusion_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, start_minutes: dict[str, float]
+) -> dict[Path, tuple[str, str]]:
+    """Labels of perfusion runs of one minute that start at the given minutes."""
+    start_by_dir = {}
+    for name, start in start_minutes.items():
+        (tmp_path / name).mkdir()
+        start_by_dir[tmp_path / name] = 60.0 * start
     monkeypatch.setattr(
         disambiguate,
         "_summarize_perfusion_dir",
-        lambda d: {"dir": d, "n_dynamics": 60, "start_time": 0.0, "end_time": 60.0},
+        lambda d: {
+            "dir": d,
+            "n_dynamics": 60,
+            "start_time": start_by_dir[d],
+            "end_time": start_by_dir[d] + 60.0,
+        },
+    )
+    return dict.fromkeys(start_by_dir, ("PERF", "SAX"))
+
+
+STRESS = primary_series.PERF_STRESS_KEY
+REST = primary_series.PERF_REST_KEY
+
+
+@pytest.mark.parametrize(
+    ("start_minutes", "expected"),
+    [
+        ({"perf_a": 10}, {"perf_a": STRESS}),
+        ({"perf_a": 10, "perf_b": 20}, {"perf_a": STRESS, "perf_b": REST}),
+        ({"perf_a": 4, "perf_b": 9, "perf_c": 19}, {"perf_b": STRESS, "perf_c": REST}),
+        ({"perf_a": 4, "perf_b": 14, "perf_c": 19}, {"perf_a": STRESS, "perf_c": REST}),
+    ],
+    ids=["one run", "two runs", "stress repeated", "rest repeated"],
+)
+def test_the_perfusion_runs_get_the_stress_and_rest_keys(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    start_minutes: dict[str, float],
+    expected: dict[str, str],
+) -> None:
+    """One run is stress, and of three runs the earlier of the closest two is left out."""
+    labels = _perfusion_runs(tmp_path, monkeypatch, start_minutes)
+
+    keys = primary_series.find_perfusion_keys(labels)
+
+    assert {d.name: key for d, key in keys.items()} == expected
+
+
+def test_a_perfusion_exam_with_more_than_three_runs_logs_a_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The warning goes to the log, where a caller such as a run script keeps it."""
+    labels = _perfusion_runs(
+        tmp_path, monkeypatch, {"perf_a": 0, "perf_b": 10, "perf_c": 20, "perf_d": 30}
     )
 
     with caplog.at_level(logging.WARNING):
-        keys = primary_series.find_perfusion_keys({run: ("PERF", "SAX")})
+        keys = primary_series.find_perfusion_keys(labels)
 
     assert keys == {}
-    assert "found 1: [['perf_stress']]; perfusion skipped" in caplog.text
+    assert (
+        "found 4: [['perf_a'], ['perf_b'], ['perf_c'], ['perf_d']]; perfusion skipped"
+        in caplog.text
+    )
 
 
 def test_a_flow_acquisition_keeps_its_series_whatever_their_label(

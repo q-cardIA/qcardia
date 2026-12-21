@@ -128,7 +128,7 @@ def _has_classifiable_instance(sequence_dir: Path) -> bool:
 
 
 def find_perfusion_keys(labels: dict[Path, Label]) -> dict[Path, str]:
-    """Return the stress or rest key of each directory of the two perfusion runs.
+    """Return the stress or rest key of each directory of the perfusion runs.
 
     Test runs and perfusion directories outside the runs get no key. Reads the
     header of every file of each perfusion directory (see select_perfusion_series).
