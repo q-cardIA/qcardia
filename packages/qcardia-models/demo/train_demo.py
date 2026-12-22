@@ -6,8 +6,8 @@ import yaml
 from tqdm import tqdm
 
 from qcardia_data import DataModule
+from qcardia_models import build_model
 from qcardia_models.losses import DiceCELoss
-from qcardia_models.models import UNet2d
 from qcardia_models.utils import seed_everything
 
 
@@ -51,12 +51,7 @@ def main():
         dice_loss_weight=config["loss"]["dice_loss_weight"],
         dice_classes_weights=config["loss"]["dice_classes_weights"],
     )
-    unet_model = UNet2d(
-        nr_input_channels=config["unet"]["nr_image_channels"],
-        channels_list=config["unet"]["channels_list"],
-        nr_output_classes=config["unet"]["nr_output_classes"],
-        nr_output_scales=config["unet"]["nr_output_scales"],
-    ).to(device)
+    unet_model = build_model(config).to(device)
 
     # optimizer and learning rate scheduler from torch
     optimizer = torch.optim.SGD(

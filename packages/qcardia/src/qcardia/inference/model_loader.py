@@ -5,42 +5,11 @@ from typing import Any, Dict, Optional
 
 import torch
 import torch.nn as nn
-from qcardia_models.models import UNet2d
+from qcardia_models import build_model
 
-# The public qcardia-models has no context-aware model. Plain UNets still load.
-try:
-    from qcardia_models.models import ContextUNet2d
-except ImportError:
-    ContextUNet2d = None
-
-
-def is_transformer_model(model_config: Dict) -> bool:
-    """Same rule as qcardia_models.training_utils.is_transformer_model."""
-    return bool(model_config.get("transformer_params"))
-
-
-from .config_handler import InferenceConfig, unwrap_wandb_config
+from .config_handler import InferenceConfig
 
 WEIGHTS_NAMES = ("last_model.pt", "best_model.pt")
-
-
-def determine_model_type(config: Dict) -> str:
-    """Return "unet" or "transformer" for a run config.
-
-    Decided by the presence of transformer_params, matching
-    qcardia_models.training_utils.is_transformer_model, which is what training
-    used. Matching on the model name instead misroutes any name that does not
-    happen to contain the expected substring.
-    """
-    if isinstance(config, InferenceConfig):
-        return "transformer" if config.transformer_params else "unet"
-
-    config = unwrap_wandb_config(config)
-    if "model" in config:
-        return "transformer" if is_transformer_model(config["model"]) else "unet"
-    if "unet" in config:
-        return "unet"
-    raise ValueError("Cannot determine model type from config")
 
 
 def load_model_from_config(
@@ -58,39 +27,7 @@ def load_model_from_config(
         The model, in eval mode.
     """
     parsed = config if isinstance(config, InferenceConfig) else InferenceConfig(config)
-
-    if determine_model_type(config) == "transformer":
-        if ContextUNet2d is None:
-            raise ImportError(
-                "This qcardia-models has no ContextUNet2d. Context-aware models "
-                "need the qcardia-models-dev context-unet branch."
-            )
-        model = ContextUNet2d(
-            nr_input_channels=parsed.nr_image_channels,
-            channels_list=parsed.channels_list,
-            nr_output_classes=parsed.nr_classes,
-            nr_output_scales=parsed.nr_output_scales,
-            transformer_params=parsed.transformer_params,
-            context_window=parsed.context_window,
-            la_vector_dim=parsed.la_vector_dim,
-            la_vector_integration=parsed.la_vector_integration,
-        )
-    else:
-        # The public UNet2d takes no LA-vector arguments, so pass them only for
-        # an LA-conditioned model (which then needs qcardia-models-dev).
-        la_kwargs = {}
-        if parsed.la_vector_dim:
-            la_kwargs = {
-                "la_vector_dim": parsed.la_vector_dim,
-                "la_vector_integration": parsed.la_vector_integration,
-            }
-        model = UNet2d(
-            nr_input_channels=parsed.nr_image_channels,
-            channels_list=parsed.channels_list,
-            nr_output_classes=parsed.nr_classes,
-            nr_output_scales=parsed.nr_output_scales,
-            **la_kwargs,
-        )
+    model = build_model(parsed.config)
 
     candidates = [wandb_run_path / name for name in WEIGHTS_NAMES]
     candidates += [wandb_run_path / "files" / name for name in WEIGHTS_NAMES]

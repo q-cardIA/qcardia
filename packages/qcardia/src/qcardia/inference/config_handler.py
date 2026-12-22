@@ -1,10 +1,13 @@
 """Config parsing for inference.
 
-Reads both the older config["unet"] layout and the current config["model"]
-layout, and unwraps the nesting WandB adds when it exports a run config.
+Reads the config["model"] layout (see qcardia_models.config) and unwraps the
+nesting WandB adds when it exports a run config.
 """
 
+from collections.abc import Mapping
 from typing import Any, Dict
+
+from qcardia_models.config import get_model_config
 
 
 class InferenceConfig:
@@ -17,32 +20,27 @@ class InferenceConfig:
     """
 
     def __init__(self, raw_config: Dict[str, Any]):
-        config = unwrap_wandb_config(raw_config)
-        model = config.get("model") or config.get("unet") or {}
-        data = config.get("data", {})
+        # The unwrapped run config, which qcardia_models.build_model reads
+        self.config = unwrap_wandb_config(raw_config)
+        model = get_model_config(self.config)
+        data = self.config.get("data", {})
 
-        self.nr_image_channels = model.get("nr_image_channels", 1)
-        self.channels_list = _required(model, "channels_list")
-        self.nr_classes = _required(model, "nr_output_classes")
-        self.nr_output_scales = model.get("nr_output_scales", -1)
-        self.transformer_params = model.get("transformer_params")
+        self.nr_classes = _required(_required(model, "unet"), "nr_output_classes")
 
         context = data.get("context_window") or {}
-        self.context_window = context or None
         self.spatial_window = context.get("spatial", 0)
         self.temporal_window = context.get("temporal", 0)
         self.spatial_stride = context.get("spatial_stride", 1)
         self.temporal_stride = context.get("temporal_stride", 1)
 
         self.la_vector_dim = model.get("la_vector_dim")
-        self.la_vector_integration = model.get("la_vector_integration")
 
         self.target_size = _required(data, "target_size")
         self.target_pixdim = _required(data, "target_pixdim")
         self.image_grid_sample_mode = data.get("image_grid_sample_mode", "bilinear")
 
         self.decode_all_context = bool(
-            (self.transformer_params or {}).get("decode_all_context", False)
+            (model.get("transformer_params") or {}).get("decode_all_context", False)
         )
 
     def needs_context(self) -> bool:
@@ -50,7 +48,7 @@ class InferenceConfig:
         return self.spatial_window > 0 or self.temporal_window > 0
 
 
-def _required(section: Dict[str, Any], key: str) -> Any:
+def _required(section: Mapping[str, Any], key: str) -> Any:
     if key not in section:
         raise ValueError(f"Required config field missing: {key}")
     return section[key]

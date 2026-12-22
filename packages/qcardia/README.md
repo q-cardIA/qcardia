@@ -16,12 +16,12 @@ pip install -e .
 ### A note on companion packages
 
 `qcardia` depends on `qcardia-models` (model architectures) and `qcardia-data`
-(data utilities). Plain `UNet2d` inference works against the published
-packages. Two paths need code that has not landed in them yet:
+(data utilities). `qcardia_models.build_model` builds the model that
+`model.name` in the run config names. Two paths need code that has not landed
+yet:
 
-- **Context-aware models** need `ContextUNet2d` in `qcardia-models`. The import
-  in `qcardia.inference.model_loader` is guarded, so plain models still load.
-  Loading a context-aware model raises with a message naming what is missing.
+- **Context-aware models** need a model that `qcardia-models` does not have yet.
+  `build_model` raises for a model name it does not know.
 - **LA-conditioned models** need `qcardia_data.pipeline.la_sa_intersection`.
   That import sits inside the function in `qcardia.inference.la_conditioning`,
   so no other inference path is affected.
