@@ -20,7 +20,7 @@ pip install -e .
 `model.name` in the run config names. Two paths need code that has not landed
 yet:
 
-- **Context-aware models** need `ContextAwareUNet2d` in `qcardia-models`.
+- **Context-aware models** need a model that `qcardia-models` does not have yet.
   `build_model` raises for a model name it does not know.
 - **LA-conditioned models** need `qcardia_data.pipeline.la_sa_intersection`.
   That import sits inside the function in `qcardia.inference.la_conditioning`,
