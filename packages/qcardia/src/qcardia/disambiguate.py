@@ -156,6 +156,8 @@ def disambiguate_duplicates(
 PERFUSION_SEQUENCE_NAMES = {"PERF", "TestPERF"}
 # A run with fewer dynamics than this fraction of the longest run is a test run.
 TEST_RUN_DYNAMICS_FRACTION = 0.5
+# Stress, rest, and a repeat of one of them.
+MAX_PERFUSION_RUNS = 3
 
 
 def _dicom_time_to_seconds(dicom_time) -> float:
@@ -251,14 +253,16 @@ def select_perfusion_series(perfusion_dirs: list[Path]) -> dict:
 
     Directories whose acquisition times overlap belong to the same run (Siemens
     stores each slice and the AIF of a run as a separate series). Test runs are
-    much shorter than the others, and stress is acquired before rest. Of a
+    much shorter than the others, and stress is acquired before rest. A single
+    run is the stress run. Of three runs, one repeats the run before it, and of
+    the two runs that start closest together, the later one is kept. Of a
     Siemens run, one reconstruction of each slice and of the AIF is kept (see
     `_primary_siemens_perfusion_dirs`).
 
     Returns:
         {"stress": [Path, ...], "rest": [Path, ...]}, the directories of each
-        run, or {} if there are not exactly two runs after the test runs are
-        removed.
+        run, with no "rest" for a single run, or {} if there are more than
+        three runs after the test runs are removed.
     """
     summaries = [_summarize_perfusion_dir(d) for d in perfusion_dirs]
     summaries = sorted(
@@ -278,13 +282,17 @@ def select_perfusion_series(perfusion_dirs: list[Path]) -> dict:
 
     longest = max(run["n_dynamics"] for run in runs)
     runs = [r for r in runs if r["n_dynamics"] >= TEST_RUN_DYNAMICS_FRACTION * longest]
-    if len(runs) != 2:
+    if len(runs) > MAX_PERFUSION_RUNS:
         logging.warning(
-            "Expected a stress and a rest perfusion run, found %d: %s; perfusion skipped.",
+            "Expected one to three perfusion runs, found %d: %s; perfusion skipped.",
             len(runs),
             [[d.name for d in r["dirs"]] for r in runs],
         )
         return {}
+    if len(runs) == MAX_PERFUSION_RUNS:
+        # A repeat follows its run sooner than rest follows stress.
+        starts = [r["start_time"] for r in runs]
+        del runs[0 if starts[1] - starts[0] <= starts[2] - starts[1] else 1]
 
     return {
         role: _primary_siemens_perfusion_dirs(run["dirs"])
