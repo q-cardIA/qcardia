@@ -30,7 +30,11 @@ from pathlib import Path
 
 import pydicom
 
-from qcardia.cardisort import _is_skipped_image, load_series_datasets
+from qcardia.cardisort import (
+    _is_skipped_image,
+    find_copied_files,
+    load_series_datasets,
+)
 from qcardia.disambiguate import (
     PERFUSION_SEQUENCE_NAMES,
     disambiguate_duplicates,
@@ -107,16 +111,26 @@ def largest_series(dirs: list[Path]) -> Path:
 
     Only directories that hold an instance the classifier may see (see
     _is_skipped_image in cardisort) are compared, unless no directory holds one.
+    Hidden files (e.g. the "._" files of macOS) and copied files (see
+    find_copied_files in cardisort) are not counted.
     """
     with_instances = [d for d in dirs if _has_classifiable_instance(d)] or dirs
-    return max(
-        with_instances, key=lambda d: sum(1 for f in d.rglob("*") if f.is_file())
+    return max(with_instances, key=_count_files)
+
+
+def _count_files(sequence_dir: Path) -> int:
+    copied_files = find_copied_files(sequence_dir)
+    return sum(
+        1
+        for f in sequence_dir.rglob("*")
+        if f.is_file() and not f.name.startswith(".") and f not in copied_files
     )
 
 
 def _has_classifiable_instance(sequence_dir: Path) -> bool:
+    copied_files = find_copied_files(sequence_dir)
     for f in sequence_dir.rglob("*"):
-        if not f.is_file() or f.name.startswith("."):
+        if not f.is_file() or f.name.startswith(".") or f in copied_files:
             continue
         try:
             ds = pydicom.dcmread(f, stop_before_pixels=True)

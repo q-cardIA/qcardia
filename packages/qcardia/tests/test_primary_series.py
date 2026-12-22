@@ -18,7 +18,9 @@ from qcardia.primary_series import (
 MR_IMAGE_STORAGE = "1.2.840.10008.5.1.4.1.1.4"
 
 
-def _write_instance(path, image_type=("ORIGINAL", "PRIMARY", "M")):
+def _write_instance(
+    path, image_type=("ORIGINAL", "PRIMARY", "M"), **attributes: object
+):
     path.parent.mkdir(parents=True, exist_ok=True)
     file_meta = FileMetaDataset()
     file_meta.MediaStorageSOPClassUID = MR_IMAGE_STORAGE
@@ -27,6 +29,8 @@ def _write_instance(path, image_type=("ORIGINAL", "PRIMARY", "M")):
     dataset = FileDataset(str(path), {}, file_meta=file_meta, preamble=b"\0" * 128)
     dataset.SOPClassUID = MR_IMAGE_STORAGE
     dataset.ImageType = list(image_type)
+    for keyword, value in attributes.items():
+        setattr(dataset, keyword, value)
     dataset.save_as(path, enforce_file_format=True)
 
 
@@ -260,6 +264,29 @@ def test_a_perfusion_exam_with_more_than_three_runs_logs_a_warning(
     )
 
 
+def test_copied_images_do_not_join_a_test_directory_to_the_stress_run(
+    tmp_path: Path,
+) -> None:
+    """With copies of a later test, a test directory spans the stress run.
+
+    test_a holds its own images and all the images of test_b, which count in
+    test_b because it holds no other series. Both tests are left out as test
+    runs.
+    """
+    test_a = _write_images(tmp_path / "test_a", "test_a", 3)
+    _write_images(test_a, "test_b", 4, start_minute=30, position=10.0)
+    stress = _write_images(tmp_path / "stress", "stress", 10, start_minute=10)
+    test_b = _write_images(
+        tmp_path / "test_b", "test_b", 4, start_minute=30, position=10.0
+    )
+    rest = _write_images(tmp_path / "rest", "rest", 10, start_minute=40)
+    labels = dict.fromkeys([test_a, stress, test_b, rest], ("PERF", "SAX"))
+
+    keys = primary_series.find_perfusion_keys(labels)
+
+    assert keys == {stress: STRESS, rest: REST}
+
+
 def test_a_flow_acquisition_keeps_its_series_whatever_their_label(
     tmp_path, monkeypatch
 ):
@@ -321,6 +348,54 @@ def test_the_fallback_takes_the_largest_when_no_directory_has_a_classifiable_ins
     )
 
     assert largest_series([small, large]) == large
+
+
+def _write_images(
+    sequence_dir: Path,
+    series: str,
+    n_images: int,
+    start_minute: float = 0.0,
+    position: float = 0.0,
+) -> Path:
+    """Write the images of a series, one second apart, all at one slice position.
+
+    The same series and number give the same image. As perfusion dynamics, the
+    images are one slice: they share a position and a trigger time.
+    """
+    for number in range(n_images):
+        hours, seconds = divmod(10 * 3600 + 60 * start_minute + number, 3600)
+        _write_instance(
+            sequence_dir / f"{series}_{number}.dcm",
+            SOPInstanceUID=pydicom.uid.generate_uid(entropy_srcs=[series, str(number)]),
+            SeriesInstanceUID=pydicom.uid.generate_uid(entropy_srcs=[series]),
+            ImageOrientationPatient=[1, 0, 0, 0, 1, 0],
+            ImagePositionPatient=[0, 0, position],
+            TriggerTime=0,
+            AcquisitionTime=(
+                f"{int(hours):02d}{int(seconds // 60):02d}{seconds % 60:05.2f}"
+            ),
+        )
+    return sequence_dir
+
+
+def test_the_largest_series_does_not_count_copied_files(tmp_path: Path) -> None:
+    """The copies in mixed count in clean, which holds no other series."""
+    mixed = _write_images(tmp_path / "mixed", "lge", 2)
+    _write_images(mixed, "cine", 3)
+    clean = _write_images(tmp_path / "clean", "cine", 3)
+
+    assert largest_series([mixed, clean]) == clean
+
+
+def test_the_largest_series_does_not_count_hidden_files(tmp_path: Path) -> None:
+    """Some exports put a macOS "._" file next to each image and each copy."""
+    mixed = _write_images(tmp_path / "mixed", "lge", 2)
+    _write_images(mixed, "cine", 3)
+    clean = _write_images(tmp_path / "clean", "cine", 3)
+    for f in [*mixed.iterdir(), *clean.iterdir()]:
+        (f.parent / f"._{f.name}").write_bytes(b"")
+
+    assert largest_series([mixed, clean]) == clean
 
 
 def test_the_llm_is_not_offered_a_directory_with_no_classifiable_instance(

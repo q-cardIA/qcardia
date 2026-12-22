@@ -7,10 +7,14 @@ from pydicom.uid import ExplicitVRLittleEndian
 
 from qcardia.cardisort import (
     _cluster_by_acquisition_time,
+    find_copied_files,
     get_acquisition_time_seconds,
     get_sequence_dirs,
     group_sequence_dirs,
+    load_series_datasets,
+    read_series_header,
 )
+from qcardia.series import BaseSeries
 
 MR_IMAGE_STORAGE = "1.2.840.10008.5.1.4.1.1.4"
 
@@ -193,3 +197,68 @@ def test_get_sequence_dirs_leaves_out_copies_segmentations_hidden_folders_and_fi
         tmp_path / "series_2",
         tmp_path / "series_10",
     ]
+
+
+def _write_images(sequence_dir: Path, series: str, n_images: int) -> list[Path]:
+    """Write the images of a series. The same series and number give the same image."""
+    sequence_dir.mkdir(exist_ok=True)
+    paths = []
+    for number in range(n_images):
+        path = sequence_dir / f"{series}_{number}.dcm"
+        file_meta = FileMetaDataset()
+        file_meta.MediaStorageSOPClassUID = MR_IMAGE_STORAGE
+        file_meta.MediaStorageSOPInstanceUID = pydicom.uid.generate_uid()
+        file_meta.TransferSyntaxUID = ExplicitVRLittleEndian
+        dataset = FileDataset(str(path), {}, file_meta=file_meta, preamble=b"\0" * 128)
+        dataset.SOPClassUID = MR_IMAGE_STORAGE
+        dataset.SOPInstanceUID = pydicom.uid.generate_uid(
+            entropy_srcs=[series, str(number)]
+        )
+        dataset.SeriesInstanceUID = pydicom.uid.generate_uid(entropy_srcs=[series])
+        dataset.SeriesDescription = series
+        dataset.save_as(path, enforce_file_format=True)
+        paths.append(path)
+    return paths
+
+
+def test_a_directory_of_copied_images_is_left_out(tmp_path: Path) -> None:
+    """The copies are part of a series that has more images in another directory."""
+    copies = _write_images(tmp_path / "series_1", "cine", 2)
+    _write_images(tmp_path / "series_2", "cine", 4)
+
+    assert get_sequence_dirs(tmp_path) == [tmp_path / "series_2"]
+    assert find_copied_files(tmp_path / "series_1") == frozenset(copies)
+    assert find_copied_files(tmp_path / "series_2") == frozenset()
+
+
+def test_the_readers_of_a_directory_leave_out_its_copied_files(tmp_path: Path) -> None:
+    """Both directories hold all three cine images, and series_1 holds LGE images too.
+
+    The cine images count in series_2, which holds no other series. In series_1
+    the first file in natural order is a copy.
+    """
+    lge = _write_images(tmp_path / "series_1", "lge", 2)
+    copies = _write_images(tmp_path / "series_1", "cine", 3)
+    _write_images(tmp_path / "series_2", "cine", 3)
+    series_1 = tmp_path / "series_1"
+
+    assert get_sequence_dirs(tmp_path) == [series_1, tmp_path / "series_2"]
+    assert find_copied_files(series_1) == frozenset(copies)
+    assert find_copied_files(tmp_path / "series_2") == frozenset()
+    assert read_series_header(series_1).SeriesDescription == "lge"
+    assert [ds.SeriesDescription for ds in load_series_datasets(series_1)] == [
+        "lge",
+        "lge",
+    ]
+    assert BaseSeries._folder_files(series_1) == lge
+
+
+def test_of_two_directories_with_the_same_images_the_first_keeps_them(
+    tmp_path: Path,
+) -> None:
+    """On a tie, an image counts in the first directory in natural order."""
+    _write_images(tmp_path / "series_1", "cine", 3)
+    copies = _write_images(tmp_path / "series_2", "cine", 3)
+
+    assert get_sequence_dirs(tmp_path) == [tmp_path / "series_1"]
+    assert find_copied_files(tmp_path / "series_2") == frozenset(copies)

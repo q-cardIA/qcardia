@@ -18,7 +18,8 @@ training images (see read_training_slices and build_label_mapped_input).
 
 from __future__ import annotations
 
-from collections import Counter
+import functools
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -238,7 +239,15 @@ def _mapped_class_names(
 def get_sequence_dirs(patient: Path) -> list[Path]:
     """All raw-sequence subdirectories for a patient, excluding derived
     outputs (e.g. "*_segmentation"), the folder of copies of the primary series
-    (CARDISORT_COPY_FOLDER, any case) and hidden files (e.g. ".DS_Store")."""
+    (CARDISORT_COPY_FOLDER, any case), hidden files (e.g. ".DS_Store") and
+    directories whose images are all copied files (see find_copied_files)."""
+    sequence_dirs = _list_sequence_dirs(patient)
+    copy_only_dirs = _find_copies(_exam_state(sequence_dirs))[1]
+    return [d for d in sequence_dirs if d not in copy_only_dirs]
+
+
+def _list_sequence_dirs(patient: Path) -> list[Path]:
+    """List the series directories of a patient, also the ones with only copies."""
     return natsorted(
         [
             f
@@ -249,6 +258,93 @@ def get_sequence_dirs(patient: Path) -> list[Path]:
             and f.name.lower() != CARDISORT_COPY_FOLDER
         ]
     )
+
+
+def find_copied_files(sequence_dir: Path) -> frozenset[Path]:
+    """Return the files of a sequence directory that hold an image of another one.
+
+    Some exports put copies of the images of a series in the directory of
+    another series, next to or in place of the images of that series. Each
+    image (SOPInstanceUID) counts in one sequence directory of the exam only:
+    the one with the most images of its series (SeriesInstanceUID), on a tie the
+    one with the fewest images of other series, and then the first one in
+    natural order. The other copies of the image are copied files, and the
+    readers of a directory leave them out. The exam is the parent of the
+    directory. Its directories are read again only when one of them changes.
+    """
+    sequence_dirs = _list_sequence_dirs(sequence_dir.parent)
+    if sequence_dir not in sequence_dirs:
+        return frozenset()
+    copied_files = _find_copies(_exam_state(sequence_dirs))[0]
+    return copied_files.get(sequence_dir, frozenset())
+
+
+def _exam_state(sequence_dirs: list[Path]) -> tuple[tuple[Path, int], ...]:
+    """Return the directories of an exam with the times they last changed."""
+    return tuple((d, d.stat().st_mtime_ns) for d in sequence_dirs)
+
+
+# The header values that identify an image and its series.
+IMAGE_ID_TAGS = ["SOPInstanceUID", "SeriesInstanceUID"]
+
+
+@functools.lru_cache(maxsize=8)
+def _find_copies(
+    exam_state: tuple[tuple[Path, int], ...],
+) -> tuple[dict[Path, frozenset[Path]], frozenset[Path]]:
+    """Find the copied files of each directory of an exam (see find_copied_files).
+
+    Returns:
+        The copied files of each directory, and the directories whose images
+        are all copied files.
+    """
+    if len(exam_state) < 2:  # noqa: PLR2004  # a copy needs a second directory
+        return {}, frozenset()
+    ids_by_dir = {d: _read_image_ids(d) for d, _ in exam_state}
+    n_images = Counter(
+        (d, series) for d, ids in ids_by_dir.items() for _, series in ids.values()
+    )
+    dirs_by_image = defaultdict(dict)  # keys only, in the order of the directories
+    for d, ids in ids_by_dir.items():
+        for image, _ in ids.values():
+            dirs_by_image[image][d] = None
+
+    def counts_in(d: Path, image: str, series: str) -> bool:
+        return d == max(
+            dirs_by_image[image],
+            key=lambda o: (
+                n_images[o, series],
+                n_images[o, series] - len(ids_by_dir[o]),
+            ),
+        )
+
+    copied_files = {
+        d: frozenset(
+            f for f, (image, series) in ids.items() if not counts_in(d, image, series)
+        )
+        for d, ids in ids_by_dir.items()
+    }
+    copy_only_dirs = frozenset(
+        d for d, ids in ids_by_dir.items() if ids and len(copied_files[d]) == len(ids)
+    )
+    return copied_files, copy_only_dirs
+
+
+def _read_image_ids(sequence_dir: Path) -> dict[Path, tuple[str, str]]:
+    """Read the SOPInstanceUID and SeriesInstanceUID of each image in a directory."""
+    ids = {}
+    for f in sequence_dir.rglob("*"):
+        if not f.is_file() or f.name.startswith("."):
+            continue
+        try:
+            ds = pydicom.dcmread(
+                f, stop_before_pixels=True, specific_tags=IMAGE_ID_TAGS
+            )
+        except Exception:  # noqa: BLE001  # not a DICOM file
+            continue
+        if "SOPInstanceUID" in ds:
+            ids[f] = (str(ds.SOPInstanceUID), str(ds.get("SeriesInstanceUID", "")))
+    return ids
 
 
 # Siemens series derived from an acquisition share its ProtocolName but are
@@ -278,9 +374,10 @@ def _siemens_group_key(header: pydicom.Dataset, sequence_dir: Path) -> tuple[str
 
 
 def read_series_header(sequence_dir: Path) -> pydicom.Dataset | None:
-    """The header of the first DICOM image in a sequence directory."""
+    """The header of the first DICOM image in a directory, not a copied file."""
+    copied_files = find_copied_files(sequence_dir)
     for f in natsorted(sequence_dir.rglob("*")):
-        if not f.is_file() or f.name.startswith("."):
+        if not f.is_file() or f.name.startswith(".") or f in copied_files:
             continue
         try:
             ds = pydicom.dcmread(f, stop_before_pixels=True)
@@ -468,12 +565,14 @@ def load_series_datasets(sequence_dir: Path) -> list[pydicom.Dataset]:
 
     Instances that the classifier must not see are left out, see
     _is_skipped_image. A directory holding only those gives an empty list, and
-    classify_sequence_dir then returns None for it.
+    classify_sequence_dir then returns None for it. Copied files are left out
+    too, see find_copied_files.
     """
+    copied_files = find_copied_files(sequence_dir)
     files = [
         f
         for f in sequence_dir.rglob("*")
-        if f.is_file() and not f.name.startswith(".")
+        if f.is_file() and not f.name.startswith(".") and f not in copied_files
     ]
     datasets = []
     for f in files:
@@ -608,11 +707,15 @@ def read_training_slices(sequence_dirs: list[Path]) -> list[np.ndarray]:
     SeriesInstanceUID by InstanceNumber. Images skipped by their ImageType (see
     _is_skipped_dicom), colour images and invalid images (see
     MIN_VALID_IMAGE_INTENSITY) are left out, and the others are resized to their
-    most common shape. Only the grouping into series differs from training: the
-    group comes from group_sequence_dirs.
+    most common shape. Only two steps differ from training: the group comes from
+    group_sequence_dirs, and copied files (see find_copied_files) are left out.
     """
+    copied_files = frozenset().union(*map(find_copied_files, sequence_dirs))
     files = natsorted(
-        f for d in sequence_dirs for f in d.rglob("*") if _is_dicom_file_candidate(f)
+        f
+        for d in sequence_dirs
+        for f in d.rglob("*")
+        if _is_dicom_file_candidate(f) and f not in copied_files
     )
     datasets = [ds for f in files if (ds := read_dicom_image(f)) is not None]
     manufacturer = next(

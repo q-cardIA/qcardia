@@ -21,7 +21,11 @@ import numpy as np
 import pydicom
 import requests
 
-from qcardia.cardisort import group_sequence_dirs, read_series_header
+from qcardia.cardisort import (
+    find_copied_files,
+    group_sequence_dirs,
+    read_series_header,
+)
 
 OLLAMA_URL = "http://localhost:11434/api/chat"
 OLLAMA_MODEL = "qwen3:8b"
@@ -170,8 +174,14 @@ def _summarize_perfusion_dir(sequence_dir: Path) -> dict | None:
     the directory has no dynamic images that a series class can load."""
     images_per_slice = Counter()
     acquisition_times = []
+    copied_files = find_copied_files(sequence_dir)
     for f in sequence_dir.iterdir():
-        if not f.is_file() or f.name.startswith(".") or "dicomdir" in f.name.lower():
+        if (
+            not f.is_file()
+            or f.name.startswith(".")
+            or "dicomdir" in f.name.lower()
+            or f in copied_files
+        ):
             continue
         try:
             ds = pydicom.dcmread(f, stop_before_pixels=True)
@@ -314,8 +324,9 @@ def is_phase_image(ds) -> bool:
 
 def _has_phase_images(dirs: list[Path]) -> bool:
     for d in dirs:
+        copied_files = find_copied_files(d)
         for f in d.iterdir():
-            if not f.is_file() or f.name.startswith("."):
+            if not f.is_file() or f.name.startswith(".") or f in copied_files:
                 continue
             try:
                 ds = pydicom.dcmread(f, stop_before_pixels=True, specific_tags=["ImageType"])
@@ -329,8 +340,14 @@ def _has_phase_images(dirs: list[Path]) -> bool:
 def _summarize_flow_dir(sequence_dir: Path) -> dict | None:
     """The slice geometry and acquisition time of a series, from its first
     image, or None if it has no image with a position."""
+    copied_files = find_copied_files(sequence_dir)
     for f in sorted(sequence_dir.iterdir()):
-        if not f.is_file() or f.name.startswith(".") or "dicomdir" in f.name.lower():
+        if (
+            not f.is_file()
+            or f.name.startswith(".")
+            or "dicomdir" in f.name.lower()
+            or f in copied_files
+        ):
             continue
         try:
             ds = pydicom.dcmread(f, stop_before_pixels=True)
