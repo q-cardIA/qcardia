@@ -19,6 +19,7 @@ from qcardia.analysis import (
 )
 from qcardia.cardisort import (
     classify_sequence_dir,
+    find_copied_files,
     get_sequence_dirs,
     group_sequence_dirs,
     load_cardisort_model,
@@ -74,8 +75,11 @@ def _load_rank(key: str) -> tuple:
 
 def read_disk_thumbnail(seq_dir: Path, prefer_first_file: bool) -> np.ndarray | None:
     """Representative 2D uint8 slice read directly from disk, for series never loaded as a volume."""
+    copied_files = find_copied_files(seq_dir)
     dcm_files = sorted(
-        f for f in seq_dir.rglob("*") if f.is_file() and not f.name.startswith(".")
+        f
+        for f in seq_dir.rglob("*")
+        if f.is_file() and not f.name.startswith(".") and f not in copied_files
     )
     if not dcm_files:
         return None

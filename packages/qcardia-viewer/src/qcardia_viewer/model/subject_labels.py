@@ -7,7 +7,7 @@ from pathlib import Path
 
 SIDECAR_NAME = ".cardisort.json"
 # Older labels are made again.
-LABELS_VERSION = 5
+LABELS_VERSION = 6
 
 
 @dataclass

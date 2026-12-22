@@ -32,6 +32,7 @@ from torch.nn import functional as F
 
 import qcardia.utils as utils
 from qcardia.analysis import landmark_points
+from qcardia.cardisort import find_copied_files
 from qcardia.disambiguate import is_phase_image
 from qcardia.inference import (
     InferenceConfig,
@@ -373,9 +374,10 @@ class BaseSeries:
     @staticmethod
     def _folder_files(folder: Path) -> list[Path]:
         """
-        The files in a folder, in natural order, without hidden files and
-        DICOMDIR files.
+        The files in a folder, in natural order, without hidden files, DICOMDIR
+        files and copied files (see find_copied_files in cardisort).
         """
+        copied_files = find_copied_files(folder)
         return natsorted(
             [
                 f
@@ -384,6 +386,7 @@ class BaseSeries:
                     f.is_file()
                     and not f.stem.startswith(".")
                     and "dicomdir" not in str(f).lower()
+                    and f not in copied_files
                 )
             ]
         )
@@ -1588,9 +1591,7 @@ class FlowSeries(BaseSeries):
         images = {}
         seen = set()
         for folder in self.folders:
-            for f in natsorted(folder.iterdir()):
-                if not f.is_file() or f.stem.startswith(".") or "dicomdir" in str(f).lower():
-                    continue
+            for f in self._folder_files(folder):
                 ds = pydicom.dcmread(f)
                 uid = ds.get("SOPInstanceUID")
                 if uid is not None and uid in seen:
