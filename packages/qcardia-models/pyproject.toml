@@ -25,7 +25,7 @@ classifiers = [
 ]
 dependencies = [
     "numpy>=1.26.3",
-    "torch>=2.3",
+    "torch>=2.13.0",
     "tqdm>=4.66",
 ]
 
