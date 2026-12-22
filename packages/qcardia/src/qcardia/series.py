@@ -185,7 +185,7 @@ class BaseSeries:
             if lax_dicom_dir is None:
                 raise ValueError(
                     f"Model at {wandb_run_path} was trained with LA conditioning "
-                    f"(model.lax_conditioning), but no lax_dicom_dir was given. "
+                    f"but no lax_dicom_dir was given. "
                     f"Pass the long-axis DICOM directory, or use a model without "
                     f"LA conditioning."
                 )

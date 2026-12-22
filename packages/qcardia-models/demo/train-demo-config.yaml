@@ -112,18 +112,20 @@ dataloader:
     augmentation: True
 
 
-unet:
-  nr_image_channels: 1
-  channels_list:
-  - 32
-  - 64
-  - 128
-  - 256
-  - 512
-  - 512
-  - 512
-  nr_output_classes: 4
-  nr_output_scales: -1
+model:
+  name: unet2d
+  unet:
+    nr_image_channels: 1
+    channels_list:
+    - 32
+    - 64
+    - 128
+    - 256
+    - 512
+    - 512
+    - 512
+    nr_output_classes: 4
+    nr_output_scales: -1
 
 
 loss:

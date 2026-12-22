@@ -27,23 +27,20 @@ class InferenceConfig:
 
         self.nr_classes = _required(_required(model, "unet"), "nr_output_classes")
 
-        context = data.get("context") or {}
-        spatial = context.get("spatial") or {}
-        temporal = context.get("temporal") or {}
-        self.spatial_window = spatial.get("size", 0)
-        self.temporal_window = temporal.get("size", 0)
-        self.spatial_stride = spatial.get("stride", 1)
-        self.temporal_stride = temporal.get("stride", 1)
+        context = data.get("context_window") or {}
+        self.spatial_window = context.get("spatial", 0)
+        self.temporal_window = context.get("temporal", 0)
+        self.spatial_stride = context.get("spatial_stride", 1)
+        self.temporal_stride = context.get("temporal_stride", 1)
 
-        # None for a model without LA conditioning
-        self.la_vector_dim = (model.get("lax_conditioning") or {}).get("vector_dim")
+        self.la_vector_dim = model.get("la_vector_dim")
 
         self.target_size = _required(data, "target_size")
         self.target_pixdim = _required(data, "target_pixdim")
         self.image_grid_sample_mode = data.get("image_grid_sample_mode", "bilinear")
 
         self.decode_all_context = bool(
-            (model.get("st_attention") or {}).get("decode_all_context", False)
+            (model.get("transformer_params") or {}).get("decode_all_context", False)
         )
 
     def needs_context(self) -> bool:
