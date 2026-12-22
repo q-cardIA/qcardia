@@ -32,6 +32,8 @@ selects the architecture, and each part of the model has its own block:
 
 from collections.abc import Mapping
 
+# Temporary: gives a clear error for configs in the old layout. Remove this dict and the
+# loop in `get_model_config` once old run configs are no longer in use.
 _OLD_SECTIONS = {
     "unet": (
         "Move the 'unet' section into a 'model' section with a name.",
